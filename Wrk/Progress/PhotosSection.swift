@@ -96,7 +96,12 @@ private struct Thumbnail: View {
             }
             .clipped()
             .task(id: data.count) {
-                image = UIImage(data: data)?.preparingThumbnail(of: CGSize(width: 300, height: 400))
+                // Decode off the main thread so scrolling stays smooth.
+                let bytes = data
+                let thumb = await Task.detached(priority: .userInitiated) {
+                    UIImage(data: bytes)?.preparingThumbnail(of: CGSize(width: 300, height: 400))
+                }.value
+                withAnimation(.smooth) { image = thumb }
             }
     }
 }

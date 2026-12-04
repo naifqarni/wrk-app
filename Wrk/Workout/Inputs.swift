@@ -11,6 +11,8 @@ struct NumberField: View {
     let value: Double
     var integer = false
     var placeholder = "0"
+    /// Small unit label under the number ("kg", "reps").
+    var unit: String? = nil
     var accessibilityLabel: String
     let onChange: (Double) -> Void
 
@@ -26,11 +28,22 @@ struct NumberField: View {
             .minimumScaleFactor(0.6)
             .lineLimit(1)
             .padding(.horizontal, 6)
-            .frame(minWidth: 60, maxWidth: .infinity, minHeight: 52)
-            .background(.fill.tertiary, in: .rect(cornerRadius: 14, style: .continuous))
+            .padding(.bottom, unit == nil ? 0 : 10)
+            .frame(minWidth: 60, maxWidth: .infinity, minHeight: unit == nil ? 52 : 58)
+            .background(.fill.tertiary, in: .rect(cornerRadius: 16, style: .continuous))
+            .overlay(alignment: .bottom) {
+                if let unit {
+                    Text(unit)
+                        .font(.system(size: 10, weight: .semibold))
+                        .textCase(.uppercase)
+                        .foregroundStyle(.tertiary)
+                        .padding(.bottom, 6)
+                        .allowsHitTesting(false)
+                }
+            }
             .overlay {
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .strokeBorder(Color.accentColor.opacity(focused ? 0.9 : 0), lineWidth: 2)
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .strokeBorder(Color.wrk.opacity(focused ? 0.9 : 0), lineWidth: 2)
             }
             .wrkAnimation(value: focused)
             .accessibilityLabel(accessibilityLabel)

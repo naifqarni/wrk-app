@@ -11,4 +11,6 @@ struct RestActivityAttributes: ActivityAttributes {
     }
 
     var exerciseName: String
+    /// AccentChoice raw value, so the Lock Screen uses the colour picked in the app.
+    var accent: String = "volt"
 }

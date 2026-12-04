@@ -8,6 +8,7 @@ struct RootView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.modelContext) private var context
     @AppStorage(Pref.appearance) private var appearance = "dark"
+    @AppStorage(AccentChoice.storageKey) private var accent = AccentChoice.volt.rawValue
     @State private var tab: TabID = RootView.initialTab
     @Namespace private var zoom
 
@@ -29,8 +30,10 @@ struct RootView: View {
         }
         .tabViewStyle(.sidebarAdaptable)
         .tabBarMinimizeBehavior(.onScrollDown)
-        .tint(Color.accentColor)
-        .preferredColorScheme(appearance == "dark" ? .dark : nil)
+        .tint(Color.wrk)
+        // Rebuild everything with the new accent when it changes (rare, from Settings).
+        .id(accent)
+        .preferredColorScheme(Self.scheme(appearance))
         .fullScreenCover(isPresented: $workout.isPresented) {
             Group {
                 if let summary = workout.summary {
@@ -47,6 +50,7 @@ struct RootView: View {
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { workout.timer.refresh() }
+            if phase == .background { workout.flush() }
         }
         .confirmationDialog("A workout is in progress", isPresented: Binding(
             get: { workout.pendingStart != nil },
@@ -65,6 +69,14 @@ struct RootView: View {
         .task {
             workout.configure(context: context)
             await UITestHooks.run(workout: workout)
+        }
+    }
+
+    static func scheme(_ value: String) -> ColorScheme? {
+        switch value {
+        case "light": .light
+        case "system": nil
+        default: .dark
         }
     }
 

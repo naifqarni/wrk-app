@@ -14,7 +14,7 @@ struct WorkoutSummaryView: View {
                 VStack(spacing: 10) {
                     Image(systemName: "checkmark.seal.fill")
                         .font(.system(size: 64))
-                        .foregroundStyle(Color.accentColor)
+                        .foregroundStyle(Color.wrk)
                         .symbolEffect(.bounce, value: revealed)
                     Text("Workout complete").font(.largeTitle.weight(.bold))
                     Text(summary.dayName).font(.title3).foregroundStyle(.secondary)
@@ -54,9 +54,10 @@ struct WorkoutSummaryView: View {
                 Button {
                     workout.closeSummary()
                 } label: {
-                    Text("Done").font(.headline).frame(maxWidth: .infinity, minHeight: 50)
+                    Text("Done").font(.headline).foregroundStyle(Color.onWrk).frame(maxWidth: .infinity, minHeight: 50)
                 }
                 .buttonStyle(.glassProminent)
+                .tint(Color.wrk)
             }
             .padding(24)
             .frame(maxWidth: 640)

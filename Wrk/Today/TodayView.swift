@@ -98,11 +98,16 @@ struct WorkoutHeroCard: View {
                     Spacer()
                     Image(systemName: "figure.strengthtraining.traditional")
                         .font(.system(size: 30))
-                        .foregroundStyle(Color.accentColor)
+                        .foregroundStyle(Color.wrk)
                 }
                 VStack(alignment: .leading, spacing: 8) {
                     ForEach(day.sortedExercises) { ex in
-                        HStack {
+                        HStack(spacing: 12) {
+                            Image(systemName: ExerciseCatalog.info(for: ex.name).symbol)
+                                .font(.body)
+                                .symbolRenderingMode(.hierarchical)
+                                .foregroundStyle(Color.wrk)
+                                .frame(width: 26)
                             Text(ex.name).font(.body).foregroundStyle(.primary)
                             Spacer()
                             Text(ex.repText).font(.callout.monospacedDigit()).foregroundStyle(.secondary)
@@ -118,8 +123,8 @@ struct WorkoutHeroCard: View {
                 }
                 .padding(.horizontal, 18)
                 .frame(minHeight: 52)
-                .foregroundStyle(prominent ? Color.black : Color.accentColor)
-                .background(prominent ? Color.accentColor : Color.accentColor.opacity(0.15), in: .capsule)
+                .foregroundStyle(prominent ? Color.onWrk : Color.wrk)
+                .background(prominent ? Color.wrk : Color.wrk.opacity(0.15), in: .capsule)
             }
             .padding(20)
             .background(Theme.cardFill, in: .rect(cornerRadius: 28, style: .continuous))
@@ -129,6 +134,7 @@ struct WorkoutHeroCard: View {
         .matchedTransitionSource(id: day.id, in: zoom) { source in
             source.clipShape(.rect(cornerRadius: 28, style: .continuous))
         }
+        .scrollReveal()
     }
 }
 
@@ -150,7 +156,7 @@ struct WorkoutRowCard: View {
                 Spacer()
                 Image(systemName: "play.circle.fill")
                     .font(.system(size: 34))
-                    .foregroundStyle(Color.accentColor)
+                    .foregroundStyle(Color.wrk)
             }
             .padding(16)
             .frame(minHeight: 72)
@@ -161,6 +167,7 @@ struct WorkoutRowCard: View {
         .matchedTransitionSource(id: day.id, in: zoom) { source in
             source.clipShape(.rect(cornerRadius: 22, style: .continuous))
         }
+        .scrollReveal()
     }
 }
 
@@ -171,7 +178,7 @@ private struct RestDayCard: View {
         VStack(alignment: .leading, spacing: 10) {
             Label("Rest day", systemImage: "moon.zzz.fill")
                 .font(.title2.weight(.bold))
-                .foregroundStyle(Color.accentColor)
+                .foregroundStyle(Color.wrk)
                 .symbolEffect(.breathe)
             if let next {
                 Text("Next: \(next.0.name), \(next.1.formatted(.dateTime.weekday(.wide)))")
@@ -209,7 +216,7 @@ private struct StreakCard: View {
             HStack(spacing: 6) {
                 ForEach(0..<3, id: \.self) { i in
                     Circle()
-                        .fill(i < thisWeek ? Color.accentColor : Color.secondary.opacity(0.25))
+                        .fill(i < thisWeek ? Color.wrk : Color.secondary.opacity(0.25))
                         .frame(width: 14, height: 14)
                 }
             }
@@ -237,7 +244,7 @@ private struct ResumeBanner: View {
             }
             .padding(.horizontal, 18)
             .frame(minHeight: 60)
-            .glassEffect(.regular.tint(Color.accentColor.opacity(0.25)).interactive(), in: .capsule)
+            .glassEffect(.regular.tint(Color.wrk.opacity(0.25)).interactive(), in: .capsule)
         }
         .buttonStyle(.plain)
         .padding(.top, 8)

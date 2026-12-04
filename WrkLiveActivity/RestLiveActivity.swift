@@ -10,18 +10,23 @@ struct WrkWidgetBundle: WidgetBundle {
 }
 
 struct RestLiveActivity: Widget {
+    static func accent(_ context: ActivityViewContext<RestActivityAttributes>) -> Color {
+        (AccentChoice(rawValue: context.attributes.accent) ?? .volt).color
+    }
+
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: RestActivityAttributes.self) { context in
-            RestLockScreenView(context: context)
+            RestLockScreenView(context: context, accent: Self.accent(context))
                 .activityBackgroundTint(Color.black.opacity(0.55))
                 .activitySystemActionForegroundColor(.white)
         } dynamicIsland: { context in
             let range = context.state.startDate...max(context.state.startDate, context.state.endDate)
+            let accent = Self.accent(context)
             return DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
                     Label("Rest", systemImage: "timer")
                         .font(.headline)
-                        .foregroundStyle(Color.volt)
+                        .foregroundStyle(accent)
                         .padding(.leading, 4)
                 }
                 DynamicIslandExpandedRegion(.trailing) {
@@ -43,17 +48,17 @@ struct RestLiveActivity: Widget {
                         } currentValueLabel: {
                             EmptyView()
                         }
-                        .tint(Color.volt)
+                        .tint(accent)
                     }
                     .padding(.horizontal, 4)
                 }
             } compactLeading: {
-                Image(systemName: "timer").foregroundStyle(Color.volt)
+                Image(systemName: "timer").foregroundStyle(accent)
             } compactTrailing: {
                 Text(timerInterval: range, countsDown: true)
                     .monospacedDigit()
                     .frame(maxWidth: 46)
-                    .foregroundStyle(Color.volt)
+                    .foregroundStyle(accent)
             } minimal: {
                 ProgressView(timerInterval: range, countsDown: true) {
                     EmptyView()
@@ -61,15 +66,16 @@ struct RestLiveActivity: Widget {
                     Image(systemName: "timer")
                 }
                 .progressViewStyle(.circular)
-                .tint(Color.volt)
+                .tint(accent)
             }
-            .keylineTint(Color.volt)
+            .keylineTint(accent)
         }
     }
 }
 
 private struct RestLockScreenView: View {
     let context: ActivityViewContext<RestActivityAttributes>
+    let accent: Color
 
     var body: some View {
         let range = context.state.startDate...max(context.state.startDate, context.state.endDate)
@@ -78,10 +84,10 @@ private struct RestLockScreenView: View {
                 EmptyView()
             } currentValueLabel: {
                 Image(systemName: "figure.strengthtraining.traditional")
-                    .foregroundStyle(Color.volt)
+                    .foregroundStyle(accent)
             }
             .progressViewStyle(.circular)
-            .tint(Color.volt)
+            .tint(accent)
             .frame(width: 52, height: 52)
 
             VStack(alignment: .leading, spacing: 2) {
