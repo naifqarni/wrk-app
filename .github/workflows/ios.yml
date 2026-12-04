@@ -1,0 +1,124 @@
+name: iOS build, tests and screenshots
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  build:
+    # iPhone Duo needs the iOS 27.1 SDK. GitHub's macos-latest image has Xcode 26, and the Duo then runs the app in
+    # compatibility mode (black bar). The xcode-27 image is the one that has it.
+    runs-on: xcode-27
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select the newest Xcode 27 and check the SDK
+        run: |
+          ls -d /Applications/Xcode*
+          X=$(ls -d /Applications/Xcode_27*.app 2>/dev/null | sort -V | tail -1)
+          if [ -n "$X" ]; then sudo xcode-select -s "$X/Contents/Developer"; fi
+          xcodebuild -version
+          SDK=$(xcrun --sdk iphoneos --show-sdk-version)
+          echo "iphoneos SDK $SDK"
+          if [ "$(printf '%s\n27.1\n' "$SDK" | sort -V | head -1)" != "27.1" ]; then
+            echo "::error::iOS SDK $SDK is older than 27.1: the iPhone Duo would run this build in compatibility mode."
+            exit 1
+          fi
+
+      - name: Generate the Xcode project
+        run: |
+          brew install xcodegen
+          xcodegen generate
+          mkdir -p out
+          zip -qry out/wrk-xcode-project.zip Wrk.xcodeproj Wrk WrkLiveActivity Shared WrkTests WrkUITests project.yml README.md
+
+      - name: Pick simulators
+        id: sims
+        run: |
+          xcrun simctl list devices available
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import json, subprocess
+          data = json.loads(subprocess.check_output(["xcrun", "simctl", "list", "devices", "available", "-j"]))
+          devs = [d for rt, ds in data["devices"].items() if "iOS" in rt for d in ds]
+          def pick(pred):
+              m = [d for d in devs if pred(d["name"])]
+              return m[-1]["udid"] if m else ""
+          duo = pick(lambda n: "Duo" in n)
+          phone = pick(lambda n: n.startswith("iPhone") and "Pro" in n and "Max" not in n and "Duo" not in n) or pick(lambda n: n.startswith("iPhone") and "Duo" not in n)
+          print(f"duo={duo}")
+          print(f"phone={phone}")
+          PY
+          cat "$GITHUB_OUTPUT"
+
+      - name: Unit tests and screenshots on iPhone Duo
+        id: test_duo
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          DEST="id=${{ steps.sims.outputs.duo }}"
+          if [ -z "${{ steps.sims.outputs.duo }}" ]; then DEST="id=${{ steps.sims.outputs.phone }}"; echo "::warning::No iPhone Duo simulator found"; fi
+          xcodebuild test -project Wrk.xcodeproj -scheme Wrk -destination "$DEST" \
+            -resultBundlePath out/duo.xcresult CODE_SIGNING_ALLOWED=NO | tail -n 250
+
+      - name: Screenshots on a regular iPhone (same width class as the folded outer display)
+        id: test_phone
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          xcodebuild test -project Wrk.xcodeproj -scheme Wrk -destination "id=${{ steps.sims.outputs.phone }}" \
+            -only-testing:WrkUITests -resultBundlePath out/phone.xcresult CODE_SIGNING_ALLOWED=NO | tail -n 120
+
+      - name: Export screenshots
+        if: always()
+        run: |
+          for r in duo phone; do
+            if [ -d "out/$r.xcresult" ]; then
+              mkdir -p "out/shots/$r"
+              xcrun xcresulttool export attachments --path "out/$r.xcresult" --output-path "out/shots/$r" || true
+              xcrun xcresulttool get test-results summary --path "out/$r.xcresult" > "out/shots/$r-summary.json" || true
+            fi
+          done
+          ls -R out/shots | head -80
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: wrk-screenshots
+          path: out/shots
+
+      - name: Build the device app (unsigned, Release)
+        run: |
+          set -o pipefail
+          xcodebuild build -project Wrk.xcodeproj -scheme Wrk -configuration Release -sdk iphoneos \
+            -destination 'generic/platform=iOS' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" | tail -n 120
+
+      - name: Package ipa files
+        run: |
+          APP=build/Build/Products/Release-iphoneos/Wrk.app
+          ls "$APP" "$APP/PlugIns" || true
+          rm -rf pkg && mkdir -p pkg/Payload && cp -R "$APP" pkg/Payload/
+          (cd pkg && zip -qry ../out/wrk.ipa Payload)
+          # Fallback without the Live Activity extension, in case a signing tool refuses the extension.
+          rm -rf pkg/Payload/Wrk.app/PlugIns
+          (cd pkg && zip -qry ../out/wrk-no-live-activity.ipa Payload)
+          ls -la out
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wrk-ipa
+          path: |
+            out/wrk.ipa
+            out/wrk-no-live-activity.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wrk-xcode-project
+          path: out/wrk-xcode-project.zip
+
+      - name: Fail if tests failed
+        if: steps.test_duo.outcome == 'failure' || steps.test_phone.outcome == 'failure'
+        run: |
+          echo "::error::Tests failed (duo: ${{ steps.test_duo.outcome }}, phone: ${{ steps.test_phone.outcome }})"
+          exit 1
