@@ -10,24 +10,20 @@ struct RestRing: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: reduceMotion ? 1 : nil, paused: !timer.isRunning)) { context in
-            let remaining = timer.remaining(at: context.date)
-            let progress = timer.isRunning ? remaining / timer.total : 0
-            let seconds = Int(remaining.rounded(.up))
-            ZStack {
-                Circle().stroke(.quaternary, lineWidth: lineWidth)
+        ZStack {
+            Circle().stroke(.quaternary, lineWidth: lineWidth)
+            // Only the arc redraws every frame; the digits update once a second.
+            TimelineView(.animation(minimumInterval: reduceMotion ? 1 : nil, paused: !timer.isRunning)) { context in
+                let progress = timer.isRunning ? timer.remaining(at: context.date) / timer.total : 0
                 Circle()
                     .trim(from: 0, to: progress)
-                    .stroke(Color.accentColor.gradient, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
+                    .stroke(Color.wrk, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
                     .rotationEffect(.degrees(-90))
-                if showsDigits {
-                    Text(Format.duration(TimeInterval(seconds)))
-                        .numeral(digitsStyle)
-                        .contentTransition(.numericText(countsDown: true))
-                        .animation(reduceMotion ? nil : .snappy, value: seconds)
-                        .minimumScaleFactor(0.5)
-                        .padding(lineWidth * 1.6)
-                }
+            }
+            if showsDigits {
+                RestDigits(timer: timer, style: digitsStyle)
+                    .minimumScaleFactor(0.5)
+                    .padding(lineWidth * 1.6)
             }
         }
         .accessibilityElement(children: .ignore)
@@ -42,55 +38,64 @@ struct RestPill: View {
     let namespace: Namespace.ID
 
     var body: some View {
-        GlassEffectContainer(spacing: 10) {
-            HStack(spacing: 10) {
-                HStack(spacing: 12) {
-                    RestRing(timer: timer, lineWidth: 5, showsDigits: false)
-                        .frame(width: 34, height: 34)
-                        .matchedGeometryEffect(id: "rest-ring", in: namespace)
-                    VStack(alignment: .leading, spacing: 0) {
-                        TimelineView(.periodic(from: .now, by: 1)) { ctx in
-                            let s = Int(timer.remaining(at: ctx.date).rounded(.up))
-                            Text(Format.duration(TimeInterval(s)))
-                                .numeral(.title3)
-                                .contentTransition(.numericText(countsDown: true))
-                                .animation(.snappy, value: s)
-                        }
-                        Text(timer.nextSet).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                    }
-                    Spacer(minLength: 0)
+        HStack(spacing: 8) {
+            HStack(spacing: 12) {
+                RestRing(timer: timer, lineWidth: 5, showsDigits: false)
+                    .frame(width: 34, height: 34)
+                    .matchedGeometryEffect(id: "rest-ring", in: namespace)
+                VStack(alignment: .leading, spacing: 0) {
+                    RestDigits(timer: timer, style: .title3)
+                    Text(timer.nextSet).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                 }
-                .padding(.horizontal, 14)
-                .frame(height: 58)
-                .glassEffect(.regular, in: .capsule)
-
-                RestAdjustButtons(timer: timer, compact: true)
+                Spacer(minLength: 0)
             }
+            .padding(.horizontal, 14)
+            .frame(maxWidth: .infinity)
+            .frame(height: 60)
+            .glassEffect(.regular, in: .capsule)
+
+            RestAdjustButtons(timer: timer, size: 48)
+        }
+    }
+}
+
+/// Remaining rest as rolling digits, updated once a second.
+struct RestDigits: View {
+    let timer: RestTimer
+    var style: Font.TextStyle = .title3
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 1)) { ctx in
+            let s = Int(timer.remaining(at: ctx.date).rounded(.up))
+            Text(Format.duration(TimeInterval(s)))
+                .numeral(style)
+                .contentTransition(.numericText(countsDown: true))
+                .animation(.snappy, value: s)
         }
     }
 }
 
 struct RestAdjustButtons: View {
     let timer: RestTimer
-    var compact = false
+    var size: CGFloat = 56
 
     var body: some View {
-        HStack(spacing: 10) {
-            Button { timer.add(-15) } label: {
-                Text("−15").numeral(.headline).frame(minWidth: 44, minHeight: 44)
-            }
-            .accessibilityLabel("Remove 15 seconds")
-            Button { timer.add(15) } label: {
-                Text("+15").numeral(.headline).frame(minWidth: 44, minHeight: 44)
-            }
-            .accessibilityLabel("Add 15 seconds")
-            Button { timer.skip() } label: {
-                Image(systemName: "forward.end.fill").font(.headline).frame(minWidth: 44, minHeight: 44)
-            }
-            .accessibilityLabel("Skip rest")
+        HStack(spacing: 8) {
+            circle(label: Text("−15").numeral(.subheadline), a11y: "Remove 15 seconds") { timer.add(-15) }
+            circle(label: Text("+15").numeral(.subheadline), a11y: "Add 15 seconds") { timer.add(15) }
+            circle(label: Image(systemName: "forward.end.fill").font(.subheadline), a11y: "Skip rest") { timer.skip() }
         }
-        .buttonStyle(.glass)
-        .controlSize(compact ? .regular : .large)
+    }
+
+    private func circle<L: View>(label: L, a11y: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            label
+                .frame(width: size, height: size)
+                .contentShape(.circle)
+        }
+        .buttonStyle(.plain)
+        .glassEffect(.regular.interactive(), in: .circle)
+        .accessibilityLabel(a11y)
     }
 }
 

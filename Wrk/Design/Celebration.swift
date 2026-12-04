@@ -3,7 +3,7 @@ import SwiftUI
 /// A short particle burst for personal records. Draws nothing when Reduce Motion is on.
 struct ParticleBurst: View {
     var trigger: Int
-    var colors: [Color] = [.accentColor, .white, .accentColor.opacity(0.7), .yellow]
+    var colors: [Color] = [Color.wrk, .white, Color.wrk.opacity(0.7), .yellow]
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var startedAt: Date?

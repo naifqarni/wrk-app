@@ -3,13 +3,17 @@ import SwiftUI
 enum Theme {
     static let corner: CGFloat = 24
     static let cardFill = Color(uiColor: .secondarySystemGroupedBackground)
+    /// Set rows inside a card: one step lighter than the card in dark mode, a soft grey in light mode.
+    static let rowFill = Color(uiColor: UIColor { t in
+        t.userInterfaceStyle == .dark ? UIColor(white: 1, alpha: 0.06) : UIColor(white: 0, alpha: 0.04)
+    })
     static let pagePadding: CGFloat = 20
 }
 
 extension Animation {
     /// The app's default spring: quick, slightly soft, interruptible.
-    static let wrk = Animation.spring(response: 0.42, dampingFraction: 0.82)
-    static let wrkBouncy = Animation.spring(response: 0.38, dampingFraction: 0.62)
+    static let wrk = Animation.spring(duration: 0.42, bounce: 0.12)
+    static let wrkBouncy = Animation.spring(duration: 0.5, bounce: 0.32)
     /// Used in place of springs when Reduce Motion is on.
     static let wrkReduced = Animation.easeInOut(duration: 0.2)
 }
@@ -33,9 +37,26 @@ extension View {
             .monospacedDigit()
     }
 
+    /// Cards ease in as they scroll onto the screen (off with Reduce Motion).
+    func scrollReveal() -> some View {
+        modifier(ScrollRevealModifier())
+    }
+
     /// Spring for normal motion, cross-fade for Reduce Motion.
     func wrkAnimation<V: Equatable>(value: V) -> some View {
         modifier(WrkAnimationModifier(value: value))
+    }
+}
+
+private struct ScrollRevealModifier: ViewModifier {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    func body(content: Content) -> some View {
+        content.scrollTransition(.interactive, axis: .vertical) { view, phase in
+            view
+                .opacity(reduceMotion || phase.isIdentity ? 1 : 0.55)
+                .scaleEffect(reduceMotion || phase.isIdentity ? 1 : 0.96)
+                .blur(radius: reduceMotion || phase.isIdentity ? 0 : 1.5)
+        }
     }
 }
 
@@ -51,7 +72,7 @@ private struct WrkAnimationModifier<V: Equatable>: ViewModifier {
 struct Badge: View {
     let text: String
     let symbol: String
-    var tint: Color = .accentColor
+    var tint: Color = .wrk
 
     var body: some View {
         Label(text, systemImage: symbol)

@@ -75,39 +75,30 @@ struct WorkoutView: View {
         }
     }
 
-    /// Folded: every exercise in one scroll, rest timer floating at the bottom within thumb reach.
+    /// Folded: one exercise at a time. Swipe sideways or tap the strip to move; rest timer floats within thumb reach.
     private func singleColumn(_ state: ActiveWorkoutState) -> some View {
-        ScrollViewReader { reader in
-            ScrollView {
-                LazyVStack(spacing: 14) {
-                    WorkoutHeader(state: state)
-                        .padding(.bottom, 4)
-                    ForEach(Array(state.exercises.enumerated()), id: \.element.id) { index, ex in
-                        ExerciseCard(exercise: ex, isCurrent: index == state.currentIndex, namespace: ns)
-                            .id(ex.id)
-                            .onTapGesture { workout.select(index) }
+        VStack(spacing: 0) {
+            ExerciseStrip(state: state, namespace: ns)
+            TabView(selection: Binding(get: { state.currentIndex }, set: { i in workout.select(i) })) {
+                ForEach(Array(state.exercises.enumerated()), id: \.element.id) { index, ex in
+                    ScrollView {
+                        ExercisePage(exercise: ex, index: index, count: state.exercises.count, namespace: ns,
+                                     next: state.exercises.indices.contains(index + 1) ? state.exercises[index + 1] : nil)
+                            .padding(.horizontal, 16)
+                            .padding(.top, 10)
+                            .padding(.bottom, 110)
                     }
-                    finishButton.padding(.top, 8)
-                }
-                .padding(.horizontal, 16)
-                .padding(.bottom, 96)
-            }
-            .scrollDismissesKeyboard(.interactively)
-            .onChange(of: state.currentIndex) { _, newIndex in
-                guard state.exercises.indices.contains(newIndex) else { return }
-                withWrkAnimation(reduceMotion) {
-                    reader.scrollTo(state.exercises[newIndex].id, anchor: .top)
+                    .scrollDismissesKeyboard(.interactively)
+                    .scrollIndicators(.hidden)
+                    .tag(index)
                 }
             }
-            .safeAreaInset(edge: .bottom) {
-                if workout.timer.isRunning {
-                    RestPill(timer: workout.timer, namespace: ns)
-                        .padding(.horizontal, 12)
-                        .padding(.bottom, 6)
-                        .transition(.move(edge: .bottom).combined(with: .opacity))
-                }
-            }
-            .wrkAnimation(value: workout.timer.isRunning)
+            .tabViewStyle(.page(indexDisplayMode: .never))
+        }
+        .safeAreaInset(edge: .bottom) {
+            WorkoutBottomBar(state: state, namespace: ns)
+            .padding(.horizontal, 12)
+            .padding(.bottom, 6)
         }
     }
 
@@ -116,7 +107,7 @@ struct WorkoutView: View {
         ScrollView {
             VStack(spacing: 20) {
                 if let ex = workout.current {
-                    ExerciseCard(exercise: ex, isCurrent: false, namespace: ns)
+                    ExerciseCard(exercise: ex, namespace: ns)
                         .id(ex.id)
                         .transition(.asymmetric(insertion: .move(edge: .trailing).combined(with: .opacity),
                                                 removal: .move(edge: .leading).combined(with: .opacity)))
@@ -134,6 +125,9 @@ struct WorkoutView: View {
     /// Standing (half folded): timer and current exercise on the top half…
     private func standingTop(_ state: ActiveWorkoutState) -> some View {
         HStack(spacing: 24) {
+            if let ex = workout.current {
+                ExerciseArt(name: ex.name, size: 88)
+            }
             VStack(alignment: .leading, spacing: 10) {
                 ElapsedText(start: state.startedAt)
                     .font(.subheadline)
@@ -188,17 +182,6 @@ struct WorkoutView: View {
         .scrollDismissesKeyboard(.interactively)
     }
 
-    private var finishButton: some View {
-        Button {
-            if workout.completedSetCount == 0 { confirmDiscard = true } else { confirmFinish = true }
-        } label: {
-            Text("Finish workout")
-                .font(.headline)
-                .frame(maxWidth: .infinity, minHeight: 50)
-        }
-        .buttonStyle(.glassProminent)
-    }
-
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
         ToolbarItem(placement: .topBarLeading) {
@@ -227,11 +210,13 @@ struct WorkoutView: View {
             .accessibilityLabel("More")
         }
         ToolbarItem(placement: .topBarTrailing) {
-            Button("Finish") {
+            Button {
                 if workout.completedSetCount == 0 { confirmDiscard = true } else { confirmFinish = true }
+            } label: {
+                Text("Finish").fontWeight(.semibold).foregroundStyle(Color.onWrk)
             }
             .buttonStyle(.glassProminent)
-            .fontWeight(.semibold)
+            .tint(Color.wrk)
         }
         ToolbarItemGroup(placement: .keyboard) {
             Spacer()
@@ -257,13 +242,18 @@ private struct ExerciseList: View {
                         workout.select(index)
                     } label: {
                         HStack(spacing: 12) {
-                            ProgressRing(done: ex.doneCount, total: ex.sets.count)
-                                .frame(width: 34, height: 34)
+                            ExerciseArt(name: ex.name, size: 44)
+                                .overlay(alignment: .bottomTrailing) {
+                                    ProgressRing(done: ex.doneCount, total: ex.sets.count)
+                                        .frame(width: 20, height: 20)
+                                        .background(Circle().fill(Theme.cardFill).padding(-3))
+                                        .offset(x: 5, y: 5)
+                                }
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(ex.name).font(.headline).lineLimit(2)
                                 HStack(spacing: 6) {
                                     Text(ex.repText).font(.caption).foregroundStyle(.secondary)
-                                    if ex.suggestIncrease { Image(systemName: "arrow.up.circle.fill").font(.caption).foregroundStyle(Color.accentColor) }
+                                    if ex.suggestIncrease { Image(systemName: "arrow.up.circle.fill").font(.caption).foregroundStyle(Color.wrk) }
                                     if ex.stalled { Image(systemName: "pause.circle.fill").font(.caption).foregroundStyle(.orange) }
                                 }
                             }
@@ -274,7 +264,7 @@ private struct ExerciseList: View {
                         .background {
                             if index == state.currentIndex {
                                 RoundedRectangle(cornerRadius: 18, style: .continuous)
-                                    .fill(Color.accentColor.opacity(0.14))
+                                    .fill(Color.wrk.opacity(0.14))
                                     .matchedGeometryEffect(id: "selection", in: namespace)
                             }
                         }
@@ -298,10 +288,10 @@ struct ProgressRing: View {
             Circle().stroke(.quaternary, lineWidth: 4)
             Circle()
                 .trim(from: 0, to: total == 0 ? 0 : CGFloat(done) / CGFloat(total))
-                .stroke(Color.accentColor, style: StrokeStyle(lineWidth: 4, lineCap: .round))
+                .stroke(Color.wrk, style: StrokeStyle(lineWidth: 4, lineCap: .round))
                 .rotationEffect(.degrees(-90))
             if done == total && total > 0 {
-                Image(systemName: "checkmark").font(.caption.weight(.bold)).foregroundStyle(Color.accentColor)
+                Image(systemName: "checkmark").font(.caption.weight(.bold)).foregroundStyle(Color.wrk)
                     .transition(.scale.combined(with: .opacity))
             } else {
                 Text("\(done)").font(.caption.weight(.semibold)).monospacedDigit().contentTransition(.numericText())
@@ -342,5 +332,98 @@ struct ElapsedText: View {
                 .contentTransition(.numericText())
                 .animation(.snappy, value: seconds)
         }
+    }
+}
+
+/// Horizontal strip of the workout's exercises with progress; the current one is highlighted.
+private struct ExerciseStrip: View {
+    let state: ActiveWorkoutState
+    let namespace: Namespace.ID
+    @Environment(WorkoutController.self) private var workout
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        ScrollViewReader { reader in
+            ScrollView(.horizontal) {
+                HStack(spacing: 8) {
+                    ForEach(Array(state.exercises.enumerated()), id: \.element.id) { index, ex in
+                        let selected = index == state.currentIndex
+                        Button {
+                            workout.select(index)
+                        } label: {
+                            HStack(spacing: 8) {
+                                ProgressRing(done: ex.doneCount, total: ex.sets.count)
+                                    .frame(width: 22, height: 22)
+                                Text(ex.name)
+                                    .font(.subheadline.weight(selected ? .semibold : .regular))
+                                    .lineLimit(1)
+                            }
+                            .padding(.horizontal, 12)
+                            .frame(height: 40)
+                            .foregroundStyle(selected ? Color.primary : Color.secondary)
+                            .background {
+                                if selected {
+                                    Capsule().fill(Color.wrk.opacity(0.18))
+                                        .matchedGeometryEffect(id: "strip-selection", in: namespace)
+                                } else {
+                                    Capsule().fill(Theme.rowFill)
+                                }
+                            }
+                            .contentShape(.capsule)
+                        }
+                        .buttonStyle(.plain)
+                        .id(ex.id)
+                    }
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 8)
+            }
+            .scrollIndicators(.hidden)
+            .onChange(of: state.currentIndex, initial: true) { _, i in
+                guard state.exercises.indices.contains(i) else { return }
+                withWrkAnimation(reduceMotion) { reader.scrollTo(state.exercises[i].id, anchor: .center) }
+            }
+        }
+        .wrkAnimation(value: state.currentIndex)
+    }
+}
+
+/// Bottom bar of the folded layout: the rest timer while resting, otherwise progress and Finish.
+private struct WorkoutBottomBar: View {
+    let state: ActiveWorkoutState
+    let namespace: Namespace.ID
+    @Environment(WorkoutController.self) private var workout
+
+    var body: some View {
+        let done = state.exercises.reduce(0) { $0 + $1.doneCount }
+        let total = max(1, state.exercises.reduce(0) { $0 + $1.sets.count })
+        GlassEffectContainer(spacing: 10) {
+            if workout.timer.isRunning {
+                RestPill(timer: workout.timer, namespace: namespace)
+                    .transition(.blurReplace)
+            } else {
+                HStack(spacing: 10) {
+                    HStack(spacing: 12) {
+                        ProgressRing(done: done, total: total)
+                            .frame(width: 36, height: 36)
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text("\(done) of \(total) sets")
+                                .font(.headline.monospacedDigit())
+                                .contentTransition(.numericText())
+                            ElapsedText(start: state.startedAt).font(.caption).foregroundStyle(.secondary)
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    .padding(.horizontal, 14)
+                    .frame(height: 60)
+                    .frame(maxWidth: .infinity)
+                    .glassEffect(.regular, in: .capsule)
+
+                }
+                .transition(.blurReplace)
+            }
+        }
+        .wrkAnimation(value: workout.timer.isRunning)
+        .animation(.snappy, value: done)
     }
 }

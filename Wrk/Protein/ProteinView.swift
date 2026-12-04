@@ -53,7 +53,7 @@ struct ProteinView: View {
                     Circle().stroke(.quaternary, lineWidth: 20)
                     Circle()
                         .trim(from: 0, to: progress)
-                        .stroke(Color.accentColor.gradient, style: StrokeStyle(lineWidth: 20, lineCap: .round))
+                        .stroke(Color.wrk.gradient, style: StrokeStyle(lineWidth: 20, lineCap: .round))
                         .rotationEffect(.degrees(-90))
                         .animation(reduceMotion ? .wrkReduced : .wrkBouncy, value: progress)
                     VStack(spacing: 2) {
@@ -66,7 +66,7 @@ struct ProteinView: View {
                         if total >= target {
                             Label("Target hit", systemImage: "checkmark.circle.fill")
                                 .font(.subheadline.weight(.semibold))
-                                .foregroundStyle(Color.accentColor)
+                                .foregroundStyle(Color.wrk)
                                 .transition(.scale.combined(with: .opacity))
                         }
                     }
@@ -103,7 +103,7 @@ struct ProteinView: View {
                             Button { add(preset.grams, label: preset.name) } label: {
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(preset.name).font(.subheadline.weight(.medium)).lineLimit(1)
-                                    Text("\(preset.grams) g").numeral(.headline).foregroundStyle(Color.accentColor)
+                                    Text("\(preset.grams) g").numeral(.headline).foregroundStyle(Color.wrk)
                                 }
                                 .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
                                 .padding(.horizontal, 12)
@@ -155,7 +155,7 @@ struct ProteinView: View {
                     Chart {
                         ForEach(week, id: \.day) { item in
                             BarMark(x: .value("Day", item.day, unit: .day), y: .value("Protein", item.grams))
-                                .foregroundStyle(item.grams >= target ? Color.accentColor : Color.accentColor.opacity(0.45))
+                                .foregroundStyle(item.grams >= target ? Color.wrk : Color.wrk.opacity(0.45))
                                 .clipShape(.rect(cornerRadius: 6))
                         }
                         RuleMark(y: .value("Target", target))

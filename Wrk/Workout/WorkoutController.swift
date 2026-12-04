@@ -65,7 +65,7 @@ struct WorkoutSummary: Identifiable, Hashable {
 @MainActor
 @Observable
 final class WorkoutController {
-    var state: ActiveWorkoutState? { didSet { persist() } }
+    var state: ActiveWorkoutState? { didSet { schedulePersist() } }
     var isPresented = false
     var summary: WorkoutSummary?
     let timer = RestTimer()
@@ -86,6 +86,8 @@ final class WorkoutController {
     func configure(context: ModelContext) {
         self.context = context
         history = HistoryIndex(context: context)
+        // Demo/screenshot runs start clean (their in-memory data has new ids every launch).
+        if ProcessInfo.processInfo.arguments.contains("-demoData") { return }
         if state == nil, let data = try? Data(contentsOf: fileURL),
            let restored = try? JSONDecoder().decode(ActiveWorkoutState.self, from: data) {
             state = restored
@@ -316,11 +318,28 @@ final class WorkoutController {
 
     // MARK: Persistence
 
-    private func persist() {
-        if let state, let data = try? JSONEncoder().encode(state) {
-            try? data.write(to: fileURL, options: .atomic)
-        } else if state == nil {
-            try? FileManager.default.removeItem(at: fileURL)
+    @ObservationIgnored private var persistTask: Task<Void, Never>?
+
+    /// Typing a weight changes state on every keystroke; write to disk at most every half second, off the main thread.
+    private func schedulePersist() {
+        persistTask?.cancel()
+        let url = fileURL
+        guard let state else {
+            persistTask = nil
+            Task.detached(priority: .utility) { try? FileManager.default.removeItem(at: url) }
+            return
         }
+        persistTask = Task { [state] in
+            try? await Task.sleep(for: .milliseconds(500))
+            guard !Task.isCancelled, let data = try? JSONEncoder().encode(state) else { return }
+            await Task.detached(priority: .utility) { try? data.write(to: url, options: .atomic) }.value
+        }
+    }
+
+    /// Writes immediately (when the app goes to the background).
+    func flush() {
+        persistTask?.cancel()
+        guard let state, let data = try? JSONEncoder().encode(state) else { return }
+        try? data.write(to: fileURL, options: .atomic)
     }
 }

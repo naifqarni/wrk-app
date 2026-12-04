@@ -25,17 +25,18 @@ struct LiftChartSection: View {
     @State private var rawSelection: Date?
     @State private var revealed = false
 
-    private var names: [String] {
+    private func names(_ index: HistoryIndex) -> [String] {
         var seen = Set<String>()
         var out: [String] = []
         let program = days.flatMap { $0.sortedExercises.flatMap { [$0.name] + ($0.alternative.map { [$0] } ?? []) } }
-        let logged = HistoryIndex(sessions: sessions).names(from: sessions)
+        let logged = index.names(from: sessions)
         for n in program + logged where seen.insert(HistoryIndex.key(n)).inserted { out.append(n) }
         return out
     }
 
     var body: some View {
         let index = HistoryIndex(sessions: sessions)
+        let names = names(index)
         let name = selectedName ?? names.first ?? ""
         let history = index.history(for: name)
         let points = history.compactMap { e in Progression.topSet(e.sets).map { Point(date: e.date, weight: $0.weight, reps: $0.reps) } }
@@ -96,16 +97,16 @@ struct LiftChartSection: View {
                         let v = metric == .weight ? p.weight : Double(p.reps)
                         LineMark(x: .value("Date", p.date), y: .value(metric.rawValue, revealed ? v : domain.lowerBound))
                             .interpolationMethod(.monotone)
-                            .foregroundStyle(Color.accentColor)
+                            .foregroundStyle(Color.wrk)
                             .lineStyle(StrokeStyle(lineWidth: 3, lineCap: .round))
                         AreaMark(x: .value("Date", p.date),
                                  yStart: .value("Base", domain.lowerBound),
                                  yEnd: .value(metric.rawValue, revealed ? v : domain.lowerBound))
                             .interpolationMethod(.monotone)
-                            .foregroundStyle(LinearGradient(colors: [Color.accentColor.opacity(0.28), .clear],
+                            .foregroundStyle(LinearGradient(colors: [Color.wrk.opacity(0.28), .clear],
                                                             startPoint: .top, endPoint: .bottom))
                         PointMark(x: .value("Date", p.date), y: .value(metric.rawValue, revealed ? v : domain.lowerBound))
-                            .foregroundStyle(Color.accentColor)
+                            .foregroundStyle(Color.wrk)
                             .symbolSize(selected == p ? 120 : 30)
                     }
                     if let selected {

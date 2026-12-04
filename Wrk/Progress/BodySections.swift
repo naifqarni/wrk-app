@@ -37,7 +37,7 @@ struct BodyWeightSection: View {
                 }
             }
             ProgressView(value: revealed ? progress : 0)
-                .tint(Color.accentColor)
+                .tint(Color.wrk)
                 .accessibilityLabel("Progress to goal weight")
 
             if entries.isEmpty {
@@ -47,10 +47,10 @@ struct BodyWeightSection: View {
             } else {
                 Chart {
                     RuleMark(y: .value("Goal", goal))
-                        .foregroundStyle(Color.accentColor.opacity(0.8))
+                        .foregroundStyle(Color.wrk.opacity(0.8))
                         .lineStyle(StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
                         .annotation(position: .top, alignment: .leading) {
-                            Text("Goal \(Format.kg(goal))").font(.caption2.weight(.semibold)).foregroundStyle(Color.accentColor)
+                            Text("Goal \(Format.kg(goal))").font(.caption2.weight(.semibold)).foregroundStyle(Color.wrk)
                         }
                     RuleMark(y: .value("Start", start))
                         .foregroundStyle(.secondary.opacity(0.6))
@@ -122,9 +122,9 @@ struct WaistSection: View {
                 Chart(entries) { e in
                     LineMark(x: .value("Month", e.date, unit: .month), y: .value("cm", e.cm))
                         .interpolationMethod(.monotone)
-                        .foregroundStyle(Color.accentColor)
+                        .foregroundStyle(Color.wrk)
                     PointMark(x: .value("Month", e.date, unit: .month), y: .value("cm", e.cm))
-                        .foregroundStyle(Color.accentColor)
+                        .foregroundStyle(Color.wrk)
                 }
                 .chartYScale(domain: .automatic(includesZero: false))
                 .frame(height: 140)

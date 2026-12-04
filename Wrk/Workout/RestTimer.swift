@@ -110,7 +110,7 @@ final class RestTimer {
         guard ActivityAuthorizationInfo().areActivitiesEnabled, let state = contentState, let end = endDate else { return }
         let content = ActivityContent(state: state, staleDate: end.addingTimeInterval(30))
         activity = try? Activity.request(
-            attributes: RestActivityAttributes(exerciseName: exerciseName),
+            attributes: RestActivityAttributes(exerciseName: exerciseName, accent: AccentChoice.current.rawValue),
             content: content,
             pushType: nil)
     }

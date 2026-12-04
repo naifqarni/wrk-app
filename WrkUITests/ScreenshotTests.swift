@@ -45,6 +45,21 @@ final class ScreenshotTests: XCTestCase {
         app.terminate()
     }
 
+    func testLightAndAccent() {
+        var app = launch(["-appearance", "light", "-accent", "blue"])
+        shot(app, "07-today-light-blue")
+        app.terminate()
+        app = launch(["-appearance", "light", "-accent", "orange", "-openWorkout", "Upper 1"])
+        shot(app, "07-workout-light-orange", wait: 2.5)
+        app.terminate()
+        app = launch(["-accent", "purple", "-openWorkout", "Lower", "-posture", "side"])
+        shot(app, "07-workout-side-purple", wait: 2.5)
+        app.terminate()
+        app = launch(["-appearance", "light", "-tab", "settings"])
+        shot(app, "07-settings-light")
+        app.terminate()
+    }
+
     func testSummary() {
         let app = launch(["-openWorkout", "Lower", "-summary"])
         shot(app, "05-summary", wait: 3)

@@ -43,6 +43,7 @@ struct HistorySection: View {
                     }
                     .buttonStyle(PressableStyle())
                     .matchedTransitionSource(id: session.id, in: zoom)
+                    .scrollReveal()
                 }
             }
         }
@@ -71,9 +72,9 @@ private struct ConsistencyStrip: View {
                     let n = counts[week] ?? 0
                     VStack(spacing: 4) {
                         RoundedRectangle(cornerRadius: 6, style: .continuous)
-                            .fill(n >= 3 ? Color.accentColor : Color.accentColor.opacity(Double(n) * 0.18 + 0.08))
+                            .fill(n >= 3 ? Color.wrk : Color.wrk.opacity(Double(n) * 0.18 + 0.08))
                             .frame(height: 28)
-                            .overlay { Text("\(n)").font(.caption2.weight(.bold)).foregroundStyle(n >= 3 ? Color.black : Color.secondary) }
+                            .overlay { Text("\(n)").font(.caption2.weight(.bold)).foregroundStyle(n >= 3 ? Color.onWrk : Color.secondary) }
                         Text(week.formatted(.dateTime.day().month(.narrow))).font(.system(size: 9)).foregroundStyle(.tertiary)
                     }
                     .frame(maxWidth: .infinity)

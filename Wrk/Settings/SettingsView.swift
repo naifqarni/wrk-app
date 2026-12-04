@@ -23,6 +23,16 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
+                Section("Appearance") {
+                    Picker("Theme", selection: $appearance.animation(.wrk)) {
+                        Text("Dark").tag("dark")
+                        Text("Light").tag("light")
+                        Text("System").tag("system")
+                    }
+                    .pickerStyle(.segmented)
+                    AccentPicker()
+                }
+
                 Section("Program") {
                     NavigationLink {
                         ProgramEditorView()
@@ -74,14 +84,6 @@ struct SettingsView: View {
                     Text("Reminders")
                 } footer: {
                     Text("“Sleep early, workout tomorrow” arrives the evening before each workout day.")
-                }
-
-                Section("Appearance") {
-                    Picker("Theme", selection: $appearance) {
-                        Text("Dark").tag("dark")
-                        Text("Match system").tag("system")
-                    }
-                    .pickerStyle(.segmented)
                 }
 
                 Section {
@@ -144,5 +146,49 @@ struct SettingsView: View {
         } catch {
             exportError = "Couldn't prepare the export: \(error.localizedDescription)"
         }
+    }
+}
+
+/// Row of colour swatches. The whole app (and the Lock Screen timer) follows the choice.
+private struct AccentPicker: View {
+    @AppStorage(AccentChoice.storageKey) private var accent = AccentChoice.volt.rawValue
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Accent colour")
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 4), spacing: 12) {
+                ForEach(AccentChoice.allCases) { choice in
+                    let selected = accent == choice.rawValue
+                    Button {
+                        accent = choice.rawValue
+                    } label: {
+                        VStack(spacing: 6) {
+                            Circle()
+                                .fill(choice.color.gradient)
+                                .frame(width: 40, height: 40)
+                                .overlay {
+                                    if selected {
+                                        Image(systemName: "checkmark")
+                                            .font(.headline.weight(.bold))
+                                            .foregroundStyle(choice.onColor)
+                                    }
+                                }
+                                .overlay {
+                                    Circle().strokeBorder(Color.primary.opacity(selected ? 0.9 : 0), lineWidth: 2)
+                                        .padding(-4)
+                                }
+                            Text(choice.name).font(.caption).foregroundStyle(selected ? .primary : .secondary)
+                        }
+                        .frame(maxWidth: .infinity, minHeight: 64)
+                        .contentShape(.rect)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(choice.name)
+                    .accessibilityAddTraits(selected ? .isSelected : [])
+                }
+            }
+        }
+        .padding(.vertical, 6)
+        .sensoryFeedback(.selection, trigger: accent)
     }
 }
