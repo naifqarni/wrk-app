@@ -1,10 +1,7 @@
-node_modules/
-.expo/
-dist/
-ios/
-android/
-*.log
-.env
-.env.local
-expo-env.d.ts
-docs/
+Wrk.xcodeproj/
+build/
+out/
+pkg/
+DerivedData/
+*.xcresult
+.DS_Store
