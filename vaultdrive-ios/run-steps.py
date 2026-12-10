@@ -1,15 +1,16 @@
 #!/usr/bin/env python3
-"""Drives the app with Maestro one command at a time and prints what is on screen after each one.
+"""Drives the app with Maestro, one flow per section of a steps file, and prints what is on
+screen when a flow ends or fails.
 
     run-steps.py <steps file> <device udid> <out dir>
 
-The steps file has one Maestro command per line in flow syntax (for example `tapOn: "Sign in"`),
-`## name` lines that start a flow (sign-up, login, ...), and `#` comments. A line that starts
-with `? ` is optional: its failure is noted and ignored. When a required step fails, the rest of
-that flow is skipped and the next flow starts. ${VAR} is replaced from the environment.
+The steps file has `## name` lines that start a flow (sign-up, login, ...), `#` comments, and
+one Maestro command per line in flow syntax (for example `tapOn: "Sign in"`). A line that starts
+with `? ` is optional: `optional: true` is added to it, so its failure is noted and ignored.
+${VAR} is replaced from the environment. A failing flow does not stop the later ones.
 
-Printing the visible labels after every step makes a run readable from the CI log alone, which
-is how these flows are written and debugged.
+Printing the visible elements after every flow makes a run readable from the CI log alone,
+which is how these flows are written and debugged.
 """
 import json
 import os
@@ -27,10 +28,20 @@ def expand(s):
     return re.sub(r"\$\{(\w+)\}", lambda m: os.environ.get(m.group(1), ""), s)
 
 
-def labels():
-    """Condensed view of the screen: one line per element that has a label, text or id."""
+def make_optional(cmd):
+    key, _, val = cmd.partition(":")
+    val = val.strip()
+    if val.startswith("{"):
+        return f"{key}: {{optional: true, {val[1:]}"
+    if val:
+        return f"{key}: {{text: {val}, optional: true}}"
+    return cmd  # bare command (hideKeyboard, back, ...): leave as is
+
+
+def screen():
+    """Condensed view of the screen: one line per element with a label, text, value or id."""
     try:
-        raw = subprocess.run(["maestro", "--device", udid, "hierarchy"], capture_output=True, text=True, timeout=120).stdout
+        raw = subprocess.run(["maestro", "--device", udid, "hierarchy"], capture_output=True, text=True, timeout=180).stdout
         tree = json.loads(raw[raw.index("{"):])
     except Exception as e:  # noqa: BLE001
         return [f"(no hierarchy: {e})"]
@@ -39,7 +50,7 @@ def labels():
     def walk(n):
         a = n.get("attributes", {})
         parts = [a.get(k, "") for k in ("accessibilityText", "text", "hintText", "resource-id", "value")]
-        parts = [p for p in parts if p]
+        parts = [p for p in parts if p and p.strip()]
         if parts:
             line = " | ".join(dict.fromkeys(parts))
             if a.get("enabled") == "false":
@@ -54,46 +65,49 @@ def labels():
     return lines
 
 
-def run(cmd, name):
-    flow = f"appId: {app_id}\n---\n- {expand(cmd)}\n"
-    path = os.path.join(out, "step.yaml")
+def run_flow(name, cmds, idx):
+    path = os.path.join(out, f"{idx:02d}-{re.sub(r'[^a-z0-9]+', '-', name.lower()).strip('-')}.yaml")
     with open(path, "w") as f:
-        f.write(flow)
-    r = subprocess.run(["maestro", "--device", udid, "test", path], capture_output=True, text=True, timeout=600)
-    ok = r.returncode == 0
-    if not ok:
-        tail = (r.stdout + r.stderr).strip().splitlines()[-6:]
-        print("      " + "\n      ".join(tail))
-    return ok
+        f.write(f"appId: {app_id}\n---\n" + "".join(f"- {c}\n" for c in cmds))
+    t = time.time()
+    r = subprocess.run(["maestro", "--device", udid, "test", "--no-ansi", path], capture_output=True, text=True, timeout=1800)
+    secs = time.time() - t
+    lines = [l for l in (r.stdout + r.stderr).splitlines() if l.strip()]
+    # Maestro prints one line per command with its outcome; keep those, hide the password.
+    for l in lines[-120:]:
+        if os.environ.get("CI_PASS"):
+            l = l.replace(os.environ["CI_PASS"], "***")
+        print("    " + l)
+    print(f"  -> {'PASS' if r.returncode == 0 else 'FAIL'} in {secs:.0f}s", flush=True)
+    subprocess.run(["xcrun", "simctl", "io", udid, "screenshot", path.replace(".yaml", ".png")], capture_output=True)
+    print("  screen now:")
+    for l in screen()[:80]:
+        print("    . " + l)
+    return r.returncode == 0
 
 
-results, flow, flow_ok, n = [], None, True, 0
+sections, name, cmds = [], None, []
 for raw in open(steps_file):
     line = raw.rstrip("\n")
     if not line.strip() or (line.startswith("#") and not line.startswith("## ")):
         continue
     if line.startswith("## "):
-        if flow:
-            results.append((flow, flow_ok))
-        flow, flow_ok = line[3:].strip(), True
-        print(f"\n######## {flow}", flush=True)
+        if name:
+            sections.append((name, cmds))
+        name, cmds = line[3:].strip(), []
         continue
-    if not flow_ok:
+    line = expand(line)
+    cmds.append(make_optional(line[2:]) if line.startswith("? ") else line)
+if name:
+    sections.append((name, cmds))
+
+only = os.environ.get("ONLY_FLOWS")
+results = []
+for i, (name, cmds) in enumerate(sections):
+    if only and name not in only.split(","):
         continue
-    optional = line.startswith("? ")
-    cmd = line[2:] if optional else line
-    n += 1
-    t = time.time()
-    ok = run(cmd, flow)
-    print(f"[{'ok' if ok else ('skip' if optional else 'FAIL')}] {n:03d} {cmd}  ({time.time() - t:.0f}s)", flush=True)
-    subprocess.run(["xcrun", "simctl", "io", udid, "screenshot", os.path.join(out, f"{n:03d}.png")], capture_output=True)
-    if not ok or os.environ.get("DUMP_EVERY_STEP") == "1" or cmd.startswith(("tapOn", "launchApp", "back", "scroll")):
-        for l in labels()[:80]:
-            print("      . " + l)
-    if not ok and not optional:
-        flow_ok = False
-if flow:
-    results.append((flow, flow_ok))
+    print(f"\n######## {name}", flush=True)
+    results.append((name, run_flow(name, cmds, i)))
 
 print("\n======== results")
 with open(os.path.join(out, "results.md"), "w") as f:

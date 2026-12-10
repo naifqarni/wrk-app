@@ -1,42 +1,47 @@
 # Flows run by run-steps.py, in order, on one simulator. ${CI_USER} and ${CI_PASS} are a fresh
-# throwaway account made by this run (see the workflow).
+# throwaway account made by this run (see the workflow). Ids like
+# "LoginViewController.loginTextField" are ProtonCore's accessibility identifiers, which
+# patch.py turns on in this build.
 
 ## Launch
 launchApp: {clearState: true}
-extendedWaitUntil: {visible: {text: ".*(Sign in|Create).*"}, timeout: 60000}
+extendedWaitUntil: {visible: "Create an account", timeout: 90000}
 
 ## Sign up
-tapOn: {text: "Create.*account.*"}
-extendedWaitUntil: {visible: {text: ".*[Uu]sername.*"}, timeout: 30000}
-tapOn: {text: ".*[Uu]sername.*"}
+tapOn: "Create an account"
+extendedWaitUntil: {visible: {id: ".*internalNameTextField.*"}, timeout: 90000}
+tapOn: {id: ".*internalNameTextField.*", index: 0}
+? tapOn: "Continue"
 inputText: "${CI_USER}"
-? hideKeyboard
-tapOn: "Next"
-extendedWaitUntil: {visible: {text: ".*[Pp]assword.*"}, timeout: 30000}
-tapOn: {text: "Password", index: 0}
+tapOn: {id: ".*SignupViewController.nextButton.*"}
+extendedWaitUntil: {visible: {id: ".*repeatPasswordTextField.*"}, timeout: 90000}
+tapOn: {id: ".*PasswordViewController.passwordTextField.*", index: 0}
 inputText: "${CI_PASS}"
-tapOn: {text: ".*[Rr]epeat.*|.*[Cc]onfirm.*"}
+tapOn: {id: ".*repeatPasswordTextField.*", index: 0}
 inputText: "${CI_PASS}"
 ? hideKeyboard
-tapOn: "Next"
-? extendedWaitUntil: {visible: {text: "Skip"}, timeout: 30000}
+tapOn: {id: ".*PasswordViewController.nextButton.*"}
+# Recovery method: skip it.
+? extendedWaitUntil: {visible: "Skip", timeout: 90000}
 ? tapOn: "Skip"
 ? tapOn: {text: "Skip", index: 1}
-? extendedWaitUntil: {visible: {text: ".*(Free|Start|Continue|Get started).*"}, timeout: 60000}
-? tapOn: {text: ".*Free.*"}
-? tapOn: {text: "Start using.*|Get started|Continue"}
-extendedWaitUntil: {visible: {text: ".*(My files|Files|Photos).*"}, timeout: 120000}
+# Plans (payments are off on this server, but the screen may still show).
+? tapOn: {text: ".*[Ff]ree.*", index: 0}
+? extendedWaitUntil: {visible: {id: ".*(SummaryViewController|CompleteViewController).*"}, timeout: 120000}
+? tapOn: {id: ".*SummaryViewController.startButton.*"}
+? tapOn: {text: "Start using.*|Get started|Continue|Done"}
+extendedWaitUntil: {visible: {text: ".*(My files|Files|Photos).*"}, timeout: 180000}
 
-## Sign out and sign in again
-? tapOn: {text: ".*[Mm]enu.*"}
-? tapOn: "Sign out"
-? tapOn: {text: "Sign out", index: 1}
-? extendedWaitUntil: {visible: {text: "Sign in"}, timeout: 30000}
+## Sign in (fresh install)
+launchApp: {clearState: true}
+extendedWaitUntil: {visible: "Sign in", timeout: 90000}
 tapOn: "Sign in"
-tapOn: {text: ".*([Ee]mail|[Uu]sername).*"}
+extendedWaitUntil: {visible: {id: ".*loginTextField.*"}, timeout: 60000}
+tapOn: {id: ".*loginTextField.*", index: 0}
+? tapOn: "Continue"
 inputText: "${CI_USER}"
-tapOn: {text: "Password"}
+tapOn: {id: ".*LoginViewController.passwordTextField.*", index: 0}
 inputText: "${CI_PASS}"
 ? hideKeyboard
-tapOn: {text: "Sign in", index: -1}
-extendedWaitUntil: {visible: {text: ".*(My files|Files|Photos).*"}, timeout: 120000}
+tapOn: {id: ".*signInButton.*"}
+extendedWaitUntil: {visible: {text: ".*(My files|Files|Photos).*"}, timeout: 180000}

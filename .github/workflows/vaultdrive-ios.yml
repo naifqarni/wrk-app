@@ -45,7 +45,16 @@ jobs:
       - name: Probe the server
         run: vaultdrive-ios/probe.sh "$VAULTDRIVE_HOST" | tee probe.txt
 
+      # The built app only depends on the sources and the patch, so flow-only changes skip the
+      # 15-minute build.
+      - uses: actions/cache/restore@v4
+        id: appcache
+        with:
+          path: app
+          key: app-${{ env.IOS_DRIVE_REF }}-${{ env.PROTONCORE_REF }}-${{ env.VAULTDRIVE_HOST }}-${{ hashFiles('vaultdrive-ios/patch.*') }}
+
       - name: Fetch ios-drive and ProtonCore
+        if: steps.appcache.outputs.cache-hit != 'true'
         run: |
           git init -q src && cd src
           git remote add origin https://github.com/ProtonDriveApps/ios-drive
@@ -54,14 +63,18 @@ jobs:
           du -sh . protoncore_ios
 
       - name: Patch (host, branding, links)
+        if: steps.appcache.outputs.cache-hit != 'true'
         run: vaultdrive-ios/patch.sh src src/protoncore_ios
 
-      - uses: actions/cache@v4
+      - uses: actions/cache/restore@v4
+        id: spmcache
+        if: steps.appcache.outputs.cache-hit != 'true'
         with:
           path: build/SourcePackages
           key: spm-${{ env.IOS_DRIVE_REF }}-${{ env.PROTONCORE_REF }}-v2
 
       - name: Build for the simulator
+        if: steps.appcache.outputs.cache-hit != 'true'
         run: |
           set -o pipefail
           cd src
@@ -77,6 +90,19 @@ jobs:
             SWIFT_TREAT_WARNINGS_AS_ERRORS=NO GCC_TREAT_WARNINGS_AS_ERRORS=NO \
             2>&1 | tee ../build.log | grep -E 'error:|warning: .*(deprecated|unavailable)|BUILD (SUCCEEDED|FAILED)|\*\*' | grep -v 'warning:' | tail -n 200
           ls ../build/Build/Products/
+          mkdir -p ../app && cp -R ../build/Build/Products/Release-Store-iphonesimulator/*.app ../app/
+
+      # Saved right away: the job usually fails later while flows are being worked on.
+      - uses: actions/cache/save@v4
+        if: steps.appcache.outputs.cache-hit != 'true'
+        with:
+          path: app
+          key: ${{ steps.appcache.outputs.cache-primary-key }}
+      - uses: actions/cache/save@v4
+        if: steps.appcache.outputs.cache-hit != 'true' && steps.spmcache.outputs.cache-hit != 'true'
+        with:
+          path: build/SourcePackages
+          key: ${{ steps.spmcache.outputs.cache-primary-key }}
 
       - name: Build log on failure
         if: failure()
@@ -92,7 +118,7 @@ jobs:
           echo "udid=$UDID" >> "$GITHUB_OUTPUT"
           xcrun simctl boot "$UDID"
           xcrun simctl bootstatus "$UDID" -b
-          APP=$(ls -d build/Build/Products/Release-Store-iphonesimulator/*.app | head -1)
+          APP=$(ls -d app/*.app | head -1)
           echo "app $APP"; /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist"
           /usr/libexec/PlistBuddy -c 'Print :VAULTDRIVE_HOST' "$APP/Info.plist" || true
           codesign -d --entitlements - "$APP" || true
@@ -113,15 +139,16 @@ jobs:
           export CI_PASS="$(openssl rand -hex 16)"
           echo "::add-mask::$CI_PASS"
           echo "account: $CI_USER"
+          xcrun simctl spawn "${{ steps.sim.outputs.udid }}" log config --mode "level:debug" --subsystem com.apple.CFNetwork || true
           python3 vaultdrive-ios/run-steps.py vaultdrive-ios/steps.txt "${{ steps.sim.outputs.udid }}" out/shots
 
       - name: App log
         if: always() && steps.sim.outputs.udid != ''
         run: |
           xcrun simctl spawn "${{ steps.sim.outputs.udid }}" log show --last 30m --style compact \
-            --predicate 'process == "ProtonDrive" AND (messageType == error OR eventMessage CONTAINS[c] "http" OR eventMessage CONTAINS[c] "api")' \
-            > out/app.log 2>&1 || true
-          grep -iE 'error|fail|http|/api/' out/app.log | tail -n 150 || true
+            --predicate 'process == "ProtonDrive"' > out/app.log 2>&1 || true
+          grep -vE 'CoreHaptics|UIKBFeedback|TextInputUI|app_launch_measurement|RunningBoard|FrontBoard|BackBoard' out/app.log \
+            | grep -iE 'error|fail|/api/|https://|status|timed out|offline|Code=' | cut -c1-400 | tail -n 250 || true
 
       - name: Collect
         if: always()

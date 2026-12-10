@@ -15,4 +15,9 @@ for url in \
   curl -sS -m 20 "${H[@]}" -w '\n[HTTP %{http_code}]\n' "$url" 2>&1 | head -c 600
   echo
 done
+echo "== DNS"
+dig +short "$host" A; dig +short "$host" AAAA; dig +short "$host" HTTPS
+echo "== HTTP versions"
+curl -sS -m 20 -o /dev/null -w 'http %{http_version} %{http_code}\n' "https://$host/api/core/v4/tests/ping" || true
+curl -sSI -m 20 "https://$host/api/core/v4/tests/ping" | grep -i '^alt-svc\|^server' || true
 exit 0

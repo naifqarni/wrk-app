@@ -73,6 +73,15 @@ for scheme, fn in (("https", "buildCustomDoh"), ("http", "buildCustomHttpDoh")):
             humanVerificationV3Host: "{scheme}://verify.\\(baseDomain)",
             accountHost: "{scheme}://account.\\(baseDomain)",''')
 
+# 2b. Accessibility identifiers (LoginViewController.loginTextField, ...) are assigned only in DEBUG
+#     builds; assign them in this build too so UI tests can find fields that have no label text.
+acc = CORE / "libraries/Foundations/Sources/iOS/AccessibleView.swift"
+s = acc.read_text()
+if "#if DEBUG" in s:
+    acc.write_text(s.replace("#if DEBUG", "#if true // vaultdrive: identifiers in release builds too"))
+elif "#if true // vaultdrive" not in s:
+    sys.exit("AccessibleView.swift: DEBUG guard not found")
+
 # 3. Sentry: the DSN is hardcoded to drive-api.proton.me. Send nothing.
 sentry = IOS / "PDCore/PDCore/Logging/Sentry/SentryClient.swift"
 s = sentry.read_text()
