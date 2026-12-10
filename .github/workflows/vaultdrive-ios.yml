@@ -160,13 +160,12 @@ jobs:
       - name: App log
         if: always() && steps.sim.outputs.udid != ''
         run: |
-          xcrun simctl spawn "${{ steps.sim.outputs.udid }}" log show --last 30m --style compact \
+          xcrun simctl spawn "${{ steps.sim.outputs.udid }}" log show --last 60m --style compact \
             --predicate 'process == "ProtonDrive"' > out/app.log 2>&1 || true
-          echo "== requests and network errors"
-          grep -vE 'xctest|CoreHaptics|UIKBFeedback|TextInputUI' out/app.log \
-            | grep -iE 'ranlab|Task <|NSURLError|Code=-1[0-9]{3}|quic|tls|offline|timed out' | cut -c1-300 | tail -n 120 || true
-          echo "== app messages (not system)"
-          grep -vE 'xctest|CoreHaptics|UIKBFeedback|TextInputUI|com\.apple\.' out/app.log | cut -c1-300 | tail -n 120 || true
+          echo "== ProtonCore log (requests, login and sign-up steps)"
+          grep -F '[vaultdrive]' out/app.log | sed 's/.*\[vaultdrive\] //' | cut -c1-400 | head -n 800 || true
+          echo "== network errors"
+          grep -iE 'NSURLError|Code=-1[0-9]{3}|timed out|status [45][0-9][0-9]' out/app.log | cut -c1-300 | tail -n 60 || true
 
       - name: Where the app is stuck (main thread sample)
         if: always() && steps.sim.outputs.udid != ''

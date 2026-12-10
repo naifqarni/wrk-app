@@ -146,4 +146,9 @@ for ent in (IOS / "ProtonDrive-iOS").rglob("*.entitlements"):
 #    ProtonCore's "Select a plan" screen before the account is created.
 edit(IOS / "ProtonDrive-iOS/SharedBuildConfigs/Config-Release-Store.xcconfig",
      "HAS_SIGNUP HAS_PAYMENTS NO_DOH", "HAS_SIGNUP NO_DOH")
+# 8. ProtonCore's log lines (request paths, statuses, login steps) only reach the console in its own
+#    debug builds. Send them to the unified log so CI can show what the app asked the server.
+edit(CORE / "libraries/Log/Sources/PMLog.swift",
+     "        #if DEBUG_CORE_INTERNALS\n        print(text)\n        #endif",
+     "        NSLog(\"[vaultdrive] %@\", text)")
 print("patch.py done")

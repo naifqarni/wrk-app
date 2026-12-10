@@ -69,5 +69,8 @@ tapOn: "ic eye"
 tapOn: {id: ".*LoginViewController.passwordTextField.textField.*"}
 inputText: "${CI_PASS}"
 ? hideKeyboard
-tapOn: {id: ".*signInButton.*"}
+# Hiding the keyboard can submit the form, and iOS then offers to save the password.
+? tapOn: "Not Now"
+? tapOn: {id: ".*signInButton.*"}
+? tapOn: "Not Now"
 extendedWaitUntil: {visible: {text: ".*(My files|Files|Photos).*"}, timeout: 300000}
