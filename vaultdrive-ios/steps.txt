@@ -8,7 +8,9 @@ launchApp: {clearState: true}
 extendedWaitUntil: {visible: "Create an account", timeout: 90000}
 
 ## Sign up
+waitForAnimationToEnd: {timeout: 10000}
 tapOn: "Create an account"
+waitForAnimationToEnd: {timeout: 10000}
 extendedWaitUntil: {visible: {id: ".*internalNameTextField.*"}, timeout: 90000}
 tapOn: {id: ".*internalNameTextField.*", index: 0}
 ? tapOn: "Continue"

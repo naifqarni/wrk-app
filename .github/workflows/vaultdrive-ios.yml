@@ -116,7 +116,11 @@ jobs:
         run: |
           UDID=$(xcrun simctl create vaultdrive-ci "iPhone 17 Pro" 2>/dev/null || xcrun simctl create vaultdrive-ci "$(xcrun simctl list devicetypes | grep -m1 -E '^iPhone 1[5-9] Pro \(' | sed 's/ (.*//')")
           echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+          # Software keyboard on (typing goes through it) and its swipe-typing intro already seen.
+          defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false
           xcrun simctl boot "$UDID"
+          xcrun simctl spawn "$UDID" defaults write com.apple.keyboard.preferences DidShowContinuousPathIntroduction -bool true || true
+          xcrun simctl spawn "$UDID" defaults write com.apple.Preferences DidShowContinuousPathIntroduction -bool true || true
           xcrun simctl bootstatus "$UDID" -b
           APP=$(ls -d app/*.app | head -1)
           echo "app $APP"; /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist"
@@ -147,8 +151,20 @@ jobs:
         run: |
           xcrun simctl spawn "${{ steps.sim.outputs.udid }}" log show --last 30m --style compact \
             --predicate 'process == "ProtonDrive"' > out/app.log 2>&1 || true
-          grep -vE 'CoreHaptics|UIKBFeedback|TextInputUI|app_launch_measurement|RunningBoard|FrontBoard|BackBoard' out/app.log \
-            | grep -iE 'error|fail|/api/|https://|status|timed out|offline|Code=' | cut -c1-400 | tail -n 250 || true
+          echo "== requests and network errors"
+          grep -vE 'xctest|CoreHaptics|UIKBFeedback|TextInputUI' out/app.log \
+            | grep -iE 'ranlab|Task <|NSURLError|Code=-1[0-9]{3}|quic|tls|offline|timed out' | cut -c1-300 | tail -n 120 || true
+          echo "== app messages (not system)"
+          grep -vE 'xctest|CoreHaptics|UIKBFeedback|TextInputUI|com\.apple\.' out/app.log | cut -c1-300 | tail -n 120 || true
+
+      - name: Where the app is stuck (main thread sample)
+        if: always() && steps.sim.outputs.udid != ''
+        run: |
+          PID=$(pgrep -f 'ProtonDrive.app/ProtonDrive' | head -1) || true
+          echo "pid $PID"
+          [ -n "$PID" ] || exit 0
+          sample "$PID" 3 -file out/sample.txt >/dev/null 2>&1 || true
+          awk '/Call graph:/{p=1} p' out/sample.txt | head -n 90 | cut -c1-220
 
       - name: Collect
         if: always()
