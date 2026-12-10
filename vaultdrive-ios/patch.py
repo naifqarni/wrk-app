@@ -151,4 +151,10 @@ edit(IOS / "ProtonDrive-iOS/SharedBuildConfigs/Config-Release-Store.xcconfig",
 edit(CORE / "libraries/Log/Sources/PMLog.swift",
      "        #if DEBUG_CORE_INTERNALS\n        print(text)\n        #endif",
      "        NSLog(\"[vaultdrive] %@\", text)")
+# 9. Account key generation after sign-up runs at background QoS, which a busy CI simulator starves
+#    (10 to 30+ minutes on "Securing your account"). Run it at user-initiated QoS: the user is
+#    waiting on it.
+edit(CORE / "libraries/Authentication-KeyGeneration/Sources/AuthenticationKeyGeneration.swift",
+     "                DispatchQueue.global(qos: .background).async {\n                    let keySetup = AccountKeySetup()",
+     "                DispatchQueue.global(qos: .userInitiated).async {\n                    let keySetup = AccountKeySetup()")
 print("patch.py done")
