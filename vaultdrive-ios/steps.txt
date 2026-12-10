@@ -14,8 +14,7 @@ retry: {maxRetries: 4, commands: [{tapOn: "Create an account"}, {extendedWaitUnt
 # The first screen asks for an outside email (needs a mailed code); switch to a username here.
 tapOn: {id: ".*SignupViewController.otherAccountButton.*"}
 extendedWaitUntil: {visible: {id: ".*internalNameTextField.textField.*"}, timeout: 120000}
-tapOn: {id: ".*internalNameTextField.textField.*"}
-inputText: "${CI_USER}"
+retry: {maxRetries: 3, commands: [{tapOn: {id: ".*internalNameTextField.textField.*"}}, {eraseText: 60}, {inputText: "${CI_USER}"}, {assertVisible: {id: ".*internalNameTextField.textField.*", text: "${CI_USER}"}}]}
 tapOn: {id: ".*SignupViewController.nextButton.*"}
 extendedWaitUntil: {visible: {id: ".*repeatPasswordTextField.*"}, timeout: 240000}
 # Secure fields don't take typed text from the test driver; show the text first (eye button).
@@ -30,20 +29,40 @@ tapOn: {id: ".*PasswordViewController.nextButton.*"}
 # Recovery method: skip it.
 ? extendedWaitUntil: {visible: "Skip", timeout: 240000}
 ? tapOn: "Skip"
-? extendedWaitUntil: {visible: {text: "Skip", index: 1}, timeout: 30000}
-? tapOn: {text: "Skip", index: 1}
+extendedWaitUntil: {visible: {id: "DialogSkipButton"}, timeout: 120000}
+tapOn: {id: "DialogSkipButton"}
 ? extendedWaitUntil: {visible: {id: ".*(SummaryViewController|CompleteViewController).*"}, timeout: 240000}
 ? tapOn: {id: ".*SummaryViewController.startButton.*"}
 ? tapOn: {text: "Start using.*|Get started|Continue|Done"}
-extendedWaitUntil: {visible: {text: ".*(My files|Files|Photos).*"}, timeout: 300000}
+? extendedWaitUntil: {visible: {id: ".*(SummaryViewController|CompleteViewController|OnboardingPage).*"}, timeout: 300000}
+
+## First screens after sign-up
+# Onboarding pages, permission prompts and upsells, whichever show up.
+? tapOn: {id: ".*SummaryViewController.startButton.*"}
+? tapOn: {id: "OnboardingPage.nextButton"}
+? tapOn: {id: "OnboardingPage.nextButton"}
+? tapOn: {id: "OnboardingPage.nextButton"}
+? tapOn: {id: "OnboardingPage.nextButton"}
+? tapOn: {id: "NotificationsPermissions.Button.NotNow"}
+? tapOn: {id: "OneDollarUpsellView.skipButton"}
+? tapOn: {id: "NewFeature.doneButton"}
+? tapOn: "Not now"
+? tapOn: "Skip"
+extendedWaitUntil: {visible: {text: ".*(My files|Files).*"}, timeout: 300000}
+
+## Explore the add menu
+# Discovery step: the screen dump after this flow shows the add menu's entries.
+? tapOn: {id: ".*([Pp]lus|[Aa]dd|[Cc]reate|[Uu]pload|FAB|[Ff]loating).*"}
+? tapOn: {text: ".*([Pp]lus|[Aa]dd|[Nn]ew).*"}
+waitForAnimationToEnd: {timeout: 15000}
 
 ## Sign in (fresh install)
 launchApp: {clearState: true}
 extendedWaitUntil: {visible: "Sign in", timeout: 240000}
 tapOn: "Sign in"
 extendedWaitUntil: {visible: {id: ".*loginTextField.textField.*"}, timeout: 120000}
-tapOn: {id: ".*loginTextField.textField.*"}
-inputText: "${CI_USER}"
+# Typed text is sometimes lost on this slow simulator: type until the field shows it.
+retry: {maxRetries: 3, commands: [{tapOn: {id: ".*loginTextField.textField.*"}}, {eraseText: 60}, {inputText: "${CI_USER}"}, {assertVisible: {id: ".*loginTextField.textField.*", text: "${CI_USER}"}}]}
 # Show the password (eye button) so typed text reaches the field.
 tapOn: "ic eye"
 tapOn: {id: ".*LoginViewController.passwordTextField.textField.*"}

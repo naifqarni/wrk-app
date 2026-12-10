@@ -127,6 +127,17 @@ jobs:
           /usr/libexec/PlistBuddy -c 'Print :VAULTDRIVE_HOST' "$APP/Info.plist" || true
           codesign -d --entitlements - "$APP" || true
           xcrun simctl install "$UDID" "$APP"
+          # A photo in the library for the upload flow.
+          python3 - <<'PY'
+          import struct, zlib
+          w, h = 64, 48
+          raw = b"".join(b"\x00" + bytes((x * 4 % 256, y * 5 % 256, 128)) * 1 for y in range(h) for x in [0] for _ in [0])
+          rows = b"".join(b"\x00" + b"".join(bytes((x * 4 % 256, y * 5 % 256, 128)) for x in range(w)) for y in range(h))
+          def chunk(t, d): return struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d) & 0xffffffff)
+          png = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b"")
+          open("/tmp/vaultdrive-ci-photo.png", "wb").write(png)
+          PY
+          xcrun simctl addmedia "$UDID" /tmp/vaultdrive-ci-photo.png || true
 
       - name: Install Maestro
         run: |
