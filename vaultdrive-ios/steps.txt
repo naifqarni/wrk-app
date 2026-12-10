@@ -8,42 +8,47 @@ launchApp: {clearState: true}
 extendedWaitUntil: {visible: "Create an account", timeout: 90000}
 
 ## Sign up
+# The simulator on CI is slow: screens can take a minute or more to appear.
 waitForAnimationToEnd: {timeout: 10000}
 tapOn: "Create an account"
-waitForAnimationToEnd: {timeout: 10000}
-extendedWaitUntil: {visible: {id: ".*internalNameTextField.*"}, timeout: 90000}
-tapOn: {id: ".*internalNameTextField.*", index: 0}
-? tapOn: "Continue"
+extendedWaitUntil: {visible: {id: ".*SignupViewController.otherAccountButton.*"}, timeout: 240000}
+# The first screen asks for an outside email (needs a mailed code); switch to a username here.
+tapOn: {id: ".*SignupViewController.otherAccountButton.*"}
+extendedWaitUntil: {visible: {id: ".*internalNameTextField.textField.*"}, timeout: 120000}
+tapOn: {id: ".*internalNameTextField.textField.*"}
 inputText: "${CI_USER}"
 tapOn: {id: ".*SignupViewController.nextButton.*"}
-extendedWaitUntil: {visible: {id: ".*repeatPasswordTextField.*"}, timeout: 90000}
-tapOn: {id: ".*PasswordViewController.passwordTextField.*", index: 0}
+extendedWaitUntil: {visible: {id: ".*repeatPasswordTextField.*"}, timeout: 240000}
+# Secure fields don't take typed text from the test driver; show the text first (eye button).
+? tapOn: {text: "ic eye", index: 0}
+tapOn: {id: ".*PasswordViewController.passwordTextField.textField.*"}
 inputText: "${CI_PASS}"
-tapOn: {id: ".*repeatPasswordTextField.*", index: 0}
+? tapOn: {text: "ic eye", index: 1}
+tapOn: {id: ".*repeatPasswordTextField.textField.*"}
 inputText: "${CI_PASS}"
 ? hideKeyboard
 tapOn: {id: ".*PasswordViewController.nextButton.*"}
 # Recovery method: skip it.
-? extendedWaitUntil: {visible: "Skip", timeout: 90000}
+? extendedWaitUntil: {visible: "Skip", timeout: 240000}
 ? tapOn: "Skip"
+? extendedWaitUntil: {visible: {text: "Skip", index: 1}, timeout: 30000}
 ? tapOn: {text: "Skip", index: 1}
-# Plans (payments are off on this server, but the screen may still show).
-? tapOn: {text: ".*[Ff]ree.*", index: 0}
-? extendedWaitUntil: {visible: {id: ".*(SummaryViewController|CompleteViewController).*"}, timeout: 120000}
+? extendedWaitUntil: {visible: {id: ".*(SummaryViewController|CompleteViewController).*"}, timeout: 240000}
 ? tapOn: {id: ".*SummaryViewController.startButton.*"}
 ? tapOn: {text: "Start using.*|Get started|Continue|Done"}
-extendedWaitUntil: {visible: {text: ".*(My files|Files|Photos).*"}, timeout: 180000}
+extendedWaitUntil: {visible: {text: ".*(My files|Files|Photos).*"}, timeout: 300000}
 
 ## Sign in (fresh install)
 launchApp: {clearState: true}
-extendedWaitUntil: {visible: "Sign in", timeout: 90000}
+extendedWaitUntil: {visible: "Sign in", timeout: 240000}
 tapOn: "Sign in"
-extendedWaitUntil: {visible: {id: ".*loginTextField.*"}, timeout: 60000}
-tapOn: {id: ".*loginTextField.*", index: 0}
-? tapOn: "Continue"
+extendedWaitUntil: {visible: {id: ".*loginTextField.textField.*"}, timeout: 120000}
+tapOn: {id: ".*loginTextField.textField.*"}
 inputText: "${CI_USER}"
-tapOn: {id: ".*LoginViewController.passwordTextField.*", index: 0}
+# Show the password (eye button) so typed text reaches the field.
+tapOn: "ic eye"
+tapOn: {id: ".*LoginViewController.passwordTextField.textField.*"}
 inputText: "${CI_PASS}"
 ? hideKeyboard
 tapOn: {id: ".*signInButton.*"}
-extendedWaitUntil: {visible: {text: ".*(My files|Files|Photos).*"}, timeout: 180000}
+extendedWaitUntil: {visible: {text: ".*(My files|Files|Photos).*"}, timeout: 300000}
