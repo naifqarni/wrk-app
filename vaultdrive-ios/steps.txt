@@ -38,6 +38,9 @@ tapOn: {text: "DialogSkipButton"}
 ? extendedWaitUntil: {visible: {id: ".*(SummaryViewController|CompleteViewController|OnboardingPage).*"}, timeout: 300000}
 
 ## First screens after sign-up
+# Key generation and the first requests are slow on the CI simulator: wait for
+# "Your account is being created" to go away (it took about 10 minutes once).
+? extendedWaitUntil: {notVisible: {id: ".*CompleteViewController.completeTitleLabel.*"}, timeout: 1200000}
 # Onboarding pages, permission prompts and upsells, whichever show up.
 ? tapOn: {id: ".*SummaryViewController.startButton.*"}
 ? tapOn: {id: "OnboardingPage.nextButton"}
