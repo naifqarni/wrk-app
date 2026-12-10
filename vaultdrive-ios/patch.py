@@ -142,4 +142,8 @@ for ent in (IOS / "ProtonDrive-iOS").rglob("*.entitlements"):
     t = re.sub(r"\s*<key>com.apple.developer.associated-domains</key>\s*<array>.*?</array>", "", t, flags=re.S)
     if t != s:
         ent.write_text(t)
+# 7. No in-app purchases: vaultdrive has no paid plans, and with payments on, sign-up stops on
+#    ProtonCore's "Select a plan" screen before the account is created.
+edit(IOS / "ProtonDrive-iOS/SharedBuildConfigs/Config-Release-Store.xcconfig",
+     "HAS_SIGNUP HAS_PAYMENTS NO_DOH", "HAS_SIGNUP NO_DOH")
 print("patch.py done")
