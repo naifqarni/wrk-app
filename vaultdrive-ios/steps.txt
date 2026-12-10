@@ -29,8 +29,9 @@ tapOn: {id: ".*PasswordViewController.nextButton.*"}
 # Recovery method: skip it.
 ? extendedWaitUntil: {visible: "Skip", timeout: 240000}
 ? tapOn: "Skip"
-extendedWaitUntil: {visible: {id: "DialogSkipButton"}, timeout: 120000}
-tapOn: {id: "DialogSkipButton"}
+# The confirmation dialog's buttons carry their name as accessibility label, not id.
+extendedWaitUntil: {visible: {text: "DialogSkipButton"}, timeout: 120000}
+tapOn: {text: "DialogSkipButton"}
 ? extendedWaitUntil: {visible: {id: ".*(SummaryViewController|CompleteViewController).*"}, timeout: 240000}
 ? tapOn: {id: ".*SummaryViewController.startButton.*"}
 ? tapOn: {text: "Start using.*|Get started|Continue|Done"}
