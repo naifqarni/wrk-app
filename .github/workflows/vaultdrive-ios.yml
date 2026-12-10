@@ -80,7 +80,10 @@ jobs:
 
       - name: Build log on failure
         if: failure()
-        run: grep -nE 'error:|fatal' build.log | head -n 150 || true
+        run: |
+          grep -nE '(^|[^a-z])error:|fatal' build.log | grep -v 'warning:' | head -n 60 || true
+          grep -nE '^(Undefined symbols|ld: |  "|      )' build.log | head -n 80 || true
+          grep -n -B40 'linker command failed' build.log | grep -vE '^[0-9]+-\s+(/|-|cd )' | tail -n 80 || true
 
       - name: Boot a simulator and install
         id: sim
