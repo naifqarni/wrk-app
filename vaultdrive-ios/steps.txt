@@ -69,18 +69,22 @@ tapOn: {id: "EditNodeViewController.makeRightBarButton.Save"}
 extendedWaitUntil: {visible: {id: "NodeCell.Text.ci-folder"}, timeout: 180000}
 
 ## Share via link
-# On the folder, so it does not depend on the upload.
+# On the folder, so it does not depend on the upload. Restart the app (data kept) for a clean screen.
+launchApp
+extendedWaitUntil: {visible: {id: "TabBar.Files"}, timeout: 240000}
 tapOn: {id: "TabBar.Files"}
 tapOn: {id: "NodeCellButton.three-dots-horizontal.ci-folder"}
-extendedWaitUntil: {visible: "Share via link", timeout: 60000}
-tapOn: "Share via link"
+tapOn: {id: "ContextMenuItemActionView.EditSectionItem.shareConfiguration"}
 waitForAnimationToEnd: {timeout: 30000}
-extendedWaitUntil: {visible: {text: ".*(Copy link|ranlab.dev/urls|Link settings).*"}, timeout: 180000}
+# The sharing screen: create the public link if it is not on yet.
+? tapOn: {text: ".*(Create link|Create public link|Get link|Share via link|Public link|Anyone with the link).*"}
+waitForAnimationToEnd: {timeout: 30000}
+extendedWaitUntil: {visible: {text: ".*(Copy link|ranlab.dev/urls|Link copied).*"}, timeout: 180000}
 ? tapOn: "Copy link"
-? tapOn: "Done"
-? tapOn: "ic-cross-big"
 
 ## Upload a photo
+launchApp
+extendedWaitUntil: {visible: {id: "TabBar.Files"}, timeout: 240000}
 tapOn: {id: "TabBar.Files"}
 tapOn: {id: "RoundButtonView.Button.Plus_Button"}
 extendedWaitUntil: {visible: "Upload a photo", timeout: 60000}
