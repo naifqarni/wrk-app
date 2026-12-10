@@ -138,6 +138,8 @@ jobs:
           open("/tmp/vaultdrive-ci-photo.png", "wb").write(png)
           PY
           xcrun simctl addmedia "$UDID" /tmp/vaultdrive-ci-photo.png || true
+          # Show URLs and hosts in network error logs instead of <private>.
+          xcrun simctl spawn "$UDID" log config --mode "private_data:on" || true
 
       - name: Install Maestro
         run: |
@@ -170,6 +172,8 @@ jobs:
             | grep -iE 'error|fail|warn|throw|bootstrap|There is no|signing out|sign out' | cut -c1-500 | head -n 200 || true
           echo "== network errors"
           grep -iE 'NSURLError|Code=-1[0-9]{3}|timed out|status [45][0-9][0-9]' out/app.log | cut -c1-300 | tail -n 60 || true
+          echo "== failing URLs"
+          grep -oE 'NSErrorFailingURL(String)?Key=[^,} ]*' out/app.log | sort | uniq -c | head -n 40 || true
 
       - name: Where the app is stuck (main thread sample)
         if: always() && steps.sim.outputs.udid != ''
