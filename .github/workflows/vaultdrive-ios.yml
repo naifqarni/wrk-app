@@ -88,7 +88,7 @@ jobs:
             -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath ../build \
             -skipPackagePluginValidation -skipMacroValidation \
-            ARCHS="$(uname -m)" ONLY_ACTIVE_ARCH=YES \
+            ARCHS="$(uname -m)" ONLY_ACTIVE_ARCH=YES EXCLUDED_ARCHS=  \
             VAULTDRIVE_HOST="$VAULTDRIVE_HOST" \
             CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= PROVISIONING_PROFILE_SPECIFIER= \
             CODE_SIGNING_REQUIRED=YES CODE_SIGNING_ALLOWED=YES \
