@@ -157,4 +157,10 @@ edit(CORE / "libraries/Log/Sources/PMLog.swift",
 edit(CORE / "libraries/Authentication-KeyGeneration/Sources/AuthenticationKeyGeneration.swift",
      "                DispatchQueue.global(qos: .background).async {\n                    let keySetup = AccountKeySetup()",
      "                DispatchQueue.global(qos: .userInitiated).async {\n                    let keySetup = AccountKeySetup()")
+# 10. The app's own log (bootstrap steps and their errors) only reaches the unified log in debug
+#     builds. Add the console logger to the release logger, at the release levels (no trace), so
+#     CI can show why a step failed.
+edit(IOS / "ProtonDrive-iOS/ProtonDrive/Setup/LogsConfigurator.swift",
+     "            makeFileWritingLogger(),\n            ProductionLogger(),\n",
+     "            makeFileWritingLogger(),\n            ProductionLogger(),\n            DebugLogger(), // vaultdrive: CI reads the unified log\n")
 print("patch.py done")
