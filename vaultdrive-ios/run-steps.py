@@ -106,13 +106,52 @@ for raw in open(steps_file):
 if name:
     sections.append((name, cmds))
 
+host = os.environ.get("VAULTDRIVE_HOST", "drive.ranlab.dev")
+
+
+def reachable():
+    r = subprocess.run(["curl", "-s", "-o", "/dev/null", "-w", "%{http_code}", "-m", "10",
+                        f"https://{host}/api/core/v4/tests/ping"], capture_output=True, text=True)
+    return r.stdout.strip() == "200"
+
+
+def wait_reachable(limit=900):
+    """Packets between the CI runner and the server are sometimes lost for minutes at a time
+    (nothing reaches the server). Wait it out with backoff, and log what the runner sees."""
+    if reachable():
+        return True
+    ip = subprocess.run(["curl", "-s", "-m", "10", "https://ifconfig.me"], capture_output=True, text=True).stdout.strip()
+    print(f"  !! {host} unreachable from this runner (egress IP {ip or 'unknown'}) at {time.strftime('%H:%M:%S', time.gmtime())} UTC", flush=True)
+    v = subprocess.run(["curl", "-sv", "-o", "/dev/null", "-m", "15", f"https://{host}/api/core/v4/tests/ping"],
+                       capture_output=True, text=True).stderr
+    for l in v.splitlines()[:12]:
+        print("     " + l, flush=True)
+    t, delay = time.time(), 10
+    while time.time() - t < limit:
+        time.sleep(delay)
+        if reachable():
+            print(f"  !! reachable again after {time.time() - t:.0f}s", flush=True)
+            return True
+        delay = min(delay * 2, 120)
+    print(f"  !! still unreachable after {limit}s", flush=True)
+    return False
+
+
 only = os.environ.get("ONLY_FLOWS")
 results = []
 for i, (name, cmds) in enumerate(sections):
     if only and name not in only.split(","):
         continue
     print(f"\n######## {name}", flush=True)
-    results.append((name, run_flow(name, cmds, i)))
+    wait_reachable()
+    ok = run_flow(name, cmds, i)
+    # A flow that failed while the server was unreachable says nothing about the app: run it again
+    # once the connection is back. Sign-up is not repeated (the account may already exist).
+    if not ok and name != "Sign up" and not reachable():
+        print("  (the server became unreachable during this flow; running it again)", flush=True)
+        if wait_reachable():
+            ok = run_flow(name, cmds, i)
+    results.append((name, ok))
 
 print("\n======== results")
 with open(os.path.join(out, "results.md"), "w") as f:
