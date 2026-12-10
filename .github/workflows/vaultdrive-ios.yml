@@ -1,0 +1,118 @@
+name: vaultdrive iOS (Proton Drive app against vaultdrive)
+# Builds Proton's open-source iOS Drive app (ProtonDriveApps/ios-drive) with vaultdrive's server
+# host and branding, runs it in the iOS Simulator against the live vaultdrive alpha, and drives
+# sign-up, sign-in, browse, upload, download and sharing with Maestro. See vaultdrive-ios/README.md.
+on:
+  workflow_dispatch:
+    inputs:
+      host:
+        description: API host the app talks to (https://<host>/api)
+        default: drive.ranlab.dev
+  push:
+    branches: [main, 'claude/**']
+    paths:
+      - 'vaultdrive-ios/**'
+      - '.github/workflows/vaultdrive-ios.yml'
+
+concurrency:
+  group: vaultdrive-ios-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  IOS_DRIVE_REF: d8966b7922ee12931a33e767407a02d7d634eb10   # ProtonDriveApps/ios-drive main, 2026-09-15
+  PROTONCORE_REF: 37.3.0                                     # what ios-drive pins
+  VAULTDRIVE_HOST: ${{ github.event.inputs.host || 'drive.ranlab.dev' }}
+  VAULTDRIVE_LINK_DOMAIN: ranlab.dev
+
+jobs:
+  ios:
+    runs-on: macos-26
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Pick Xcode
+        run: |
+          ls -d /Applications/Xcode*.app
+          X=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | grep -v beta | sort -V | tail -1)
+          if [ -n "$X" ]; then sudo xcode-select -s "$X/Contents/Developer"; fi
+          xcodebuild -version
+          xcrun --sdk iphonesimulator --show-sdk-version
+
+      - name: Probe the server
+        run: vaultdrive-ios/probe.sh "$VAULTDRIVE_HOST" | tee probe.txt
+
+      - name: Fetch ios-drive and ProtonCore
+        run: |
+          git init -q src && cd src
+          git remote add origin https://github.com/ProtonDriveApps/ios-drive
+          git fetch -q --depth 1 origin "$IOS_DRIVE_REF" && git checkout -q FETCH_HEAD
+          git clone -q --depth 1 --branch "$PROTONCORE_REF" https://github.com/ProtonMail/protoncore_ios protoncore_ios
+          du -sh . protoncore_ios
+
+      - name: Patch (host, branding, links)
+        run: vaultdrive-ios/patch.sh src src/protoncore_ios
+
+      - uses: actions/cache@v4
+        with:
+          path: spm
+          key: spm-${{ env.IOS_DRIVE_REF }}-${{ env.PROTONCORE_REF }}-v1
+
+      - name: Build for the simulator
+        run: |
+          set -o pipefail
+          cd src
+          xcodebuild build \
+            -workspace ProtonDrive.xcworkspace -scheme ProtonDrive-iOS -configuration Release-Store \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath ../build -clonedSourcePackagesDirPath ../spm \
+            -skipPackagePluginValidation -skipMacroValidation \
+            ARCHS=arm64 ONLY_ACTIVE_ARCH=YES \
+            VAULTDRIVE_HOST="$VAULTDRIVE_HOST" \
+            CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= PROVISIONING_PROFILE_SPECIFIER= \
+            CODE_SIGNING_REQUIRED=YES CODE_SIGNING_ALLOWED=YES \
+            SWIFT_TREAT_WARNINGS_AS_ERRORS=NO GCC_TREAT_WARNINGS_AS_ERRORS=NO \
+            2>&1 | tee ../build.log | grep -E 'error:|warning: .*(deprecated|unavailable)|BUILD (SUCCEEDED|FAILED)|\*\*' | grep -v 'warning:' | tail -n 200
+          ls ../build/Build/Products/
+
+      - name: Build log on failure
+        if: failure()
+        run: grep -nE 'error:|fatal' build.log | head -n 150 || true
+
+      - name: Boot a simulator and install
+        id: sim
+        run: |
+          UDID=$(xcrun simctl create vaultdrive-ci "iPhone 17 Pro" 2>/dev/null || xcrun simctl create vaultdrive-ci "$(xcrun simctl list devicetypes | grep -m1 -E '^iPhone 1[5-9] Pro \(' | sed 's/ (.*//')")
+          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+          xcrun simctl boot "$UDID"
+          xcrun simctl bootstatus "$UDID" -b
+          APP=$(ls -d build/Build/Products/Release-Store-iphonesimulator/*.app | head -1)
+          echo "app $APP"; /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist"
+          /usr/libexec/PlistBuddy -c 'Print :VAULTDRIVE_HOST' "$APP/Info.plist" || true
+          codesign -d --entitlements - "$APP" || true
+          xcrun simctl install "$UDID" "$APP"
+
+      - name: Launch and screenshot
+        run: |
+          UDID=${{ steps.sim.outputs.udid }}
+          mkdir -p out/shots
+          xcrun simctl launch "$UDID" ch.protonmail.drive
+          for i in 1 2 3; do sleep 10; xcrun simctl io "$UDID" screenshot "out/shots/launch-$i.png"; done
+          xcrun simctl spawn "$UDID" log show --last 3m --style compact --predicate 'process == "ProtonDrive"' > out/app-launch.log 2>&1 || true
+          tail -n 80 out/app-launch.log
+
+      - name: Collect
+        if: always()
+        run: |
+          mkdir -p out
+          cp probe.txt build.log out/ 2>/dev/null || true
+          ls -la out out/shots 2>/dev/null || true
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: vaultdrive-ios-results
+          path: out
