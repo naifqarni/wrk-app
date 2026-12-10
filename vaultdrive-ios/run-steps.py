@@ -70,7 +70,12 @@ def run_flow(name, cmds, idx):
     with open(path, "w") as f:
         f.write(f"appId: {app_id}\n---\n" + "".join(f"- {c}\n" for c in cmds))
     t = time.time()
-    r = subprocess.run(["maestro", "--device", udid, "test", "--no-ansi", path], capture_output=True, text=True, timeout=1800)
+    for attempt in range(2):
+        r = subprocess.run(["maestro", "--device", udid, "test", "--no-ansi", path], capture_output=True, text=True, timeout=1800)
+        # Maestro's XCTest driver sometimes fails to start on the slow simulator; that is not a test result.
+        if "iOS driver not ready" not in r.stdout + r.stderr:
+            break
+        print("    (Maestro's iOS driver did not start; trying the flow again)", flush=True)
     secs = time.time() - t
     lines = [l for l in (r.stdout + r.stderr).splitlines() if l.strip()]
     # Maestro prints one line per command with its outcome; keep those, hide the password.

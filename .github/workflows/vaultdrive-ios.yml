@@ -151,6 +151,7 @@ jobs:
         run: |
           # A throwaway account for this run only; its password never leaves the runner.
           export CI_USER="ci-ios-${{ github.run_id }}-${{ github.run_attempt }}"
+          export MAESTRO_DRIVER_STARTUP_TIMEOUT=300000
           export CI_PASS="$(openssl rand -hex 16)"
           echo "::add-mask::$CI_PASS"
           echo "account: $CI_USER"
