@@ -54,11 +54,47 @@ tapOn: {text: "DialogSkipButton"}
 ? tapOn: "Skip"
 extendedWaitUntil: {visible: {text: ".*(My files|Files).*"}, timeout: 300000}
 
-## Explore the add menu
-# Discovery step: the screen dump after this flow shows the add menu's entries.
-? tapOn: {id: ".*([Pp]lus|[Aa]dd|[Cc]reate|[Uu]pload|FAB|[Ff]loating).*"}
-? tapOn: {text: ".*([Pp]lus|[Aa]dd|[Nn]ew).*"}
-waitForAnimationToEnd: {timeout: 15000}
+## Create folder
+tapOn: {id: "TabBar.Files"}
+? tapOn: "Not now"
+extendedWaitUntil: {visible: "ic-plus", timeout: 120000}
+tapOn: "ic-plus"
+tapOn: "Create folder"
+extendedWaitUntil: {visible: {id: "EditNodeViewController.makeTextField.ItemName"}, timeout: 60000}
+tapOn: {id: "EditNodeViewController.makeTextField.ItemName"}
+eraseText: 40
+inputText: "ci-folder"
+tapOn: {id: "EditNodeViewController.makeRightBarButton.Save"}
+extendedWaitUntil: {visible: "ci-folder", timeout: 180000}
+
+## Upload a photo
+tapOn: "ic-plus"
+tapOn: "Upload a photo"
+# The system photo picker: pick the photo CI added to the library.
+extendedWaitUntil: {visible: {text: ".*(Photo|Image|Screenshot).*"}, timeout: 120000}
+tapOn: {text: "(Photo|Image).*", index: 0}
+? tapOn: "Add"
+? tapOn: "Done"
+? tapOn: {id: "DuplicationActionView.button.continue"}
+extendedWaitUntil: {visible: {text: ".*\\.(png|PNG|jpg|JPG|jpeg|heic|HEIC)"}, timeout: 300000}
+
+## Download (open the photo)
+tapOn: {text: ".*\\.(png|PNG|jpg|JPG|jpeg|heic|HEIC)", index: 0}
+waitForAnimationToEnd: {timeout: 30000}
+# The preview shows once the blocks are downloaded and decrypted.
+extendedWaitUntil: {notVisible: {text: ".*(Downloading|Loading).*"}, timeout: 180000}
+? tapOn: "ic-cross-big"
+? tapOn: "Close"
+? tapOn: "ic-arrow-left"
+? tapOn: "Back"
+
+## Share via link
+tapOn: {id: "TabBar.Files"}
+tapOn: {text: "ic-three-dots-horizontal", index: 1}
+tapOn: "Share via link"
+waitForAnimationToEnd: {timeout: 30000}
+extendedWaitUntil: {visible: {text: ".*(Copy link|ranlab.dev/urls|Link settings).*"}, timeout: 180000}
+? tapOn: "Copy link"
 
 ## Sign in (fresh install)
 launchApp: {clearState: true}
@@ -76,4 +112,12 @@ inputText: "${CI_PASS}"
 ? tapOn: "Not Now"
 ? tapOn: {id: ".*signInButton.*"}
 ? tapOn: "Not Now"
-extendedWaitUntil: {visible: {text: ".*(My files|Files|Photos).*"}, timeout: 300000}
+# The first sign-in on a device shows onboarding pages.
+? extendedWaitUntil: {visible: {id: "OnboardingPage.skipButton"}, timeout: 240000}
+? tapOn: {id: "OnboardingPage.skipButton"}
+? tapOn: {id: "OnboardingPage.nextButton"}
+? tapOn: {id: "OnboardingPage.nextButton"}
+? tapOn: {id: "OnboardingPage.nextButton"}
+extendedWaitUntil: {visible: {id: "TabBar.Files"}, timeout: 300000}
+tapOn: {id: "TabBar.Files"}
+extendedWaitUntil: {visible: "ci-folder", timeout: 180000}
