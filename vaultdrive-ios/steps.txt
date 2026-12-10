@@ -58,17 +58,32 @@ extendedWaitUntil: {visible: {text: ".*(My files|Files).*"}, timeout: 300000}
 tapOn: {id: "TabBar.Files"}
 ? tapOn: "Not now"
 extendedWaitUntil: {visible: "ic-plus", timeout: 120000}
-tapOn: "ic-plus"
+tapOn: {id: "RoundButtonView.Button.Plus_Button"}
+extendedWaitUntil: {visible: "Create folder", timeout: 60000}
 tapOn: "Create folder"
 extendedWaitUntil: {visible: {id: "EditNodeViewController.makeTextField.ItemName"}, timeout: 60000}
 tapOn: {id: "EditNodeViewController.makeTextField.ItemName"}
 eraseText: 40
 inputText: "ci-folder"
 tapOn: {id: "EditNodeViewController.makeRightBarButton.Save"}
-extendedWaitUntil: {visible: "ci-folder", timeout: 180000}
+extendedWaitUntil: {visible: {id: "NodeCell.Text.ci-folder"}, timeout: 180000}
+
+## Share via link
+# On the folder, so it does not depend on the upload.
+tapOn: {id: "TabBar.Files"}
+tapOn: {id: "NodeCellButton.three-dots-horizontal.ci-folder"}
+extendedWaitUntil: {visible: "Share via link", timeout: 60000}
+tapOn: "Share via link"
+waitForAnimationToEnd: {timeout: 30000}
+extendedWaitUntil: {visible: {text: ".*(Copy link|ranlab.dev/urls|Link settings).*"}, timeout: 180000}
+? tapOn: "Copy link"
+? tapOn: "Done"
+? tapOn: "ic-cross-big"
 
 ## Upload a photo
-tapOn: "ic-plus"
+tapOn: {id: "TabBar.Files"}
+tapOn: {id: "RoundButtonView.Button.Plus_Button"}
+extendedWaitUntil: {visible: "Upload a photo", timeout: 60000}
 tapOn: "Upload a photo"
 # The system photo picker: pick the photo CI added to the library.
 extendedWaitUntil: {visible: {text: ".*(Photo|Image|Screenshot).*"}, timeout: 120000}
@@ -76,10 +91,10 @@ tapOn: {text: "(Photo|Image).*", index: 0}
 ? tapOn: "Add"
 ? tapOn: "Done"
 ? tapOn: {id: "DuplicationActionView.button.continue"}
-extendedWaitUntil: {visible: {text: ".*\\.(png|PNG|jpg|JPG|jpeg|heic|HEIC)"}, timeout: 300000}
+extendedWaitUntil: {visible: {text: ".*\\.(png|PNG|jpg|JPG|jpeg|heic|HEIC).*"}, timeout: 300000}
 
 ## Download (open the photo)
-tapOn: {text: ".*\\.(png|PNG|jpg|JPG|jpeg|heic|HEIC)", index: 0}
+tapOn: {text: ".*\\.(png|PNG|jpg|JPG|jpeg|heic|HEIC).*", index: 0}
 waitForAnimationToEnd: {timeout: 30000}
 # The preview shows once the blocks are downloaded and decrypted.
 extendedWaitUntil: {notVisible: {text: ".*(Downloading|Loading).*"}, timeout: 180000}
@@ -87,14 +102,6 @@ extendedWaitUntil: {notVisible: {text: ".*(Downloading|Loading).*"}, timeout: 18
 ? tapOn: "Close"
 ? tapOn: "ic-arrow-left"
 ? tapOn: "Back"
-
-## Share via link
-tapOn: {id: "TabBar.Files"}
-tapOn: {text: "ic-three-dots-horizontal", index: 1}
-tapOn: "Share via link"
-waitForAnimationToEnd: {timeout: 30000}
-extendedWaitUntil: {visible: {text: ".*(Copy link|ranlab.dev/urls|Link settings).*"}, timeout: 180000}
-? tapOn: "Copy link"
 
 ## Sign in (fresh install)
 launchApp: {clearState: true}
@@ -106,6 +113,8 @@ retry: {maxRetries: 3, commands: [{tapOn: {id: ".*loginTextField.textField.*"}},
 # Show the password (eye button) so typed text reaches the field.
 tapOn: "ic eye"
 tapOn: {id: ".*LoginViewController.passwordTextField.textField.*"}
+# A slow keyboard can leave part of the username in this field.
+eraseText: 80
 inputText: "${CI_PASS}"
 ? hideKeyboard
 # Hiding the keyboard can submit the form, and iOS then offers to save the password.
@@ -120,4 +129,4 @@ inputText: "${CI_PASS}"
 ? tapOn: {id: "OnboardingPage.nextButton"}
 extendedWaitUntil: {visible: {id: "TabBar.Files"}, timeout: 300000}
 tapOn: {id: "TabBar.Files"}
-extendedWaitUntil: {visible: "ci-folder", timeout: 180000}
+extendedWaitUntil: {visible: {id: "NodeCell.Text.ci-folder"}, timeout: 180000}
