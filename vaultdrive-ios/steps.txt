@@ -10,10 +10,10 @@ extendedWaitUntil: {visible: "Create an account", timeout: 90000}
 ## Sign up
 # The simulator on CI is slow: screens can take a minute or more to appear.
 # A tap on the welcome screen is sometimes lost while it animates: tap again until the form shows.
-retry: {maxRetries: 4, commands: [{tapOn: "Create an account"}, {extendedWaitUntil: {visible: {id: ".*SignupViewController.otherAccountButton.*"}, timeout: 90000}}]}
 # The first screen asks for an outside email (needs a mailed code); switch to a username here.
-tapOn: {id: ".*SignupViewController.otherAccountButton.*"}
-extendedWaitUntil: {visible: {id: ".*internalNameTextField.textField.*"}, timeout: 120000}
+# The sign-up domain comes from the server; when that first request fails (it sometimes does on
+# CI, NSURLError -1200), the form falls back to @proton.me: start over.
+retry: {maxRetries: 3, commands: [{launchApp: {stopApp: true}}, {extendedWaitUntil: {visible: "Create an account", timeout: 120000}}, {retry: {maxRetries: 4, commands: [{tapOn: "Create an account"}, {extendedWaitUntil: {visible: {id: ".*SignupViewController.otherAccountButton.*"}, timeout: 90000}}]}}, {tapOn: {id: ".*SignupViewController.otherAccountButton.*"}}, {extendedWaitUntil: {visible: {id: ".*internalNameTextField.textField.*"}, timeout: 120000}}, {extendedWaitUntil: {visible: ".*@ranlab.dev.*", timeout: 60000}}]}
 retry: {maxRetries: 3, commands: [{tapOn: {id: ".*internalNameTextField.textField.*"}}, {eraseText: 60}, {inputText: "${CI_USER}"}, {assertVisible: {id: ".*internalNameTextField.textField.*", text: "${CI_USER}"}}]}
 tapOn: {id: ".*SignupViewController.nextButton.*"}
 extendedWaitUntil: {visible: {id: ".*repeatPasswordTextField.*"}, timeout: 240000}
