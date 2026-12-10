@@ -58,8 +58,8 @@ jobs:
 
       - uses: actions/cache@v4
         with:
-          path: spm
-          key: spm-${{ env.IOS_DRIVE_REF }}-${{ env.PROTONCORE_REF }}-v1
+          path: build/SourcePackages
+          key: spm-${{ env.IOS_DRIVE_REF }}-${{ env.PROTONCORE_REF }}-v2
 
       - name: Build for the simulator
         run: |
@@ -68,7 +68,7 @@ jobs:
           xcodebuild build \
             -workspace ProtonDrive.xcworkspace -scheme ProtonDrive-iOS -configuration Release-Store \
             -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
-            -derivedDataPath ../build -clonedSourcePackagesDirPath ../spm \
+            -derivedDataPath ../build \
             -skipPackagePluginValidation -skipMacroValidation \
             ARCHS=arm64 ONLY_ACTIVE_ARCH=YES \
             VAULTDRIVE_HOST="$VAULTDRIVE_HOST" \
@@ -98,14 +98,30 @@ jobs:
           codesign -d --entitlements - "$APP" || true
           xcrun simctl install "$UDID" "$APP"
 
-      - name: Launch and screenshot
+      - name: Install Maestro
         run: |
-          UDID=${{ steps.sim.outputs.udid }}
-          mkdir -p out/shots
-          xcrun simctl launch "$UDID" ch.protonmail.drive
-          for i in 1 2 3; do sleep 10; xcrun simctl io "$UDID" screenshot "out/shots/launch-$i.png"; done
-          xcrun simctl spawn "$UDID" log show --last 3m --style compact --predicate 'process == "ProtonDrive"' > out/app-launch.log 2>&1 || true
-          tail -n 80 out/app-launch.log
+          curl -fsSL "https://get.maestro.mobile.dev" | bash
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+
+      - name: Run the flows
+        env:
+          APP_ID: ch.protonmail.drive
+          MAESTRO_CLI_NO_ANALYTICS: "1"
+        run: |
+          # A throwaway account for this run only; its password never leaves the runner.
+          export CI_USER="ci-ios-${{ github.run_id }}-${{ github.run_attempt }}"
+          export CI_PASS="$(openssl rand -hex 16)"
+          echo "::add-mask::$CI_PASS"
+          echo "account: $CI_USER"
+          python3 vaultdrive-ios/run-steps.py vaultdrive-ios/steps.txt "${{ steps.sim.outputs.udid }}" out/shots
+
+      - name: App log
+        if: always() && steps.sim.outputs.udid != ''
+        run: |
+          xcrun simctl spawn "${{ steps.sim.outputs.udid }}" log show --last 30m --style compact \
+            --predicate 'process == "ProtonDrive" AND (messageType == error OR eventMessage CONTAINS[c] "http" OR eventMessage CONTAINS[c] "api")' \
+            > out/app.log 2>&1 || true
+          grep -iE 'error|fail|http|/api/' out/app.log | tail -n 150 || true
 
       - name: Collect
         if: always()

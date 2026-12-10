@@ -1,0 +1,42 @@
+# Flows run by run-steps.py, in order, on one simulator. ${CI_USER} and ${CI_PASS} are a fresh
+# throwaway account made by this run (see the workflow).
+
+## Launch
+launchApp: {clearState: true}
+extendedWaitUntil: {visible: {text: ".*(Sign in|Create).*"}, timeout: 60000}
+
+## Sign up
+tapOn: {text: "Create.*account.*"}
+extendedWaitUntil: {visible: {text: ".*[Uu]sername.*"}, timeout: 30000}
+tapOn: {text: ".*[Uu]sername.*"}
+inputText: "${CI_USER}"
+? hideKeyboard
+tapOn: "Next"
+extendedWaitUntil: {visible: {text: ".*[Pp]assword.*"}, timeout: 30000}
+tapOn: {text: "Password", index: 0}
+inputText: "${CI_PASS}"
+tapOn: {text: ".*[Rr]epeat.*|.*[Cc]onfirm.*"}
+inputText: "${CI_PASS}"
+? hideKeyboard
+tapOn: "Next"
+? extendedWaitUntil: {visible: {text: "Skip"}, timeout: 30000}
+? tapOn: "Skip"
+? tapOn: {text: "Skip", index: 1}
+? extendedWaitUntil: {visible: {text: ".*(Free|Start|Continue|Get started).*"}, timeout: 60000}
+? tapOn: {text: ".*Free.*"}
+? tapOn: {text: "Start using.*|Get started|Continue"}
+extendedWaitUntil: {visible: {text: ".*(My files|Files|Photos).*"}, timeout: 120000}
+
+## Sign out and sign in again
+? tapOn: {text: ".*[Mm]enu.*"}
+? tapOn: "Sign out"
+? tapOn: {text: "Sign out", index: 1}
+? extendedWaitUntil: {visible: {text: "Sign in"}, timeout: 30000}
+tapOn: "Sign in"
+tapOn: {text: ".*([Ee]mail|[Uu]sername).*"}
+inputText: "${CI_USER}"
+tapOn: {text: "Password"}
+inputText: "${CI_PASS}"
+? hideKeyboard
+tapOn: {text: "Sign in", index: -1}
+extendedWaitUntil: {visible: {text: ".*(My files|Files|Photos).*"}, timeout: 120000}
