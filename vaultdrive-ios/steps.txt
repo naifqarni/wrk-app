@@ -9,9 +9,8 @@ extendedWaitUntil: {visible: "Create an account", timeout: 90000}
 
 ## Sign up
 # The simulator on CI is slow: screens can take a minute or more to appear.
-waitForAnimationToEnd: {timeout: 10000}
-tapOn: "Create an account"
-extendedWaitUntil: {visible: {id: ".*SignupViewController.otherAccountButton.*"}, timeout: 240000}
+# A tap on the welcome screen is sometimes lost while it animates: tap again until the form shows.
+retry: {maxRetries: 4, commands: [{tapOn: "Create an account"}, {extendedWaitUntil: {visible: {id: ".*SignupViewController.otherAccountButton.*"}, timeout: 90000}}]}
 # The first screen asks for an outside email (needs a mailed code); switch to a username here.
 tapOn: {id: ".*SignupViewController.otherAccountButton.*"}
 extendedWaitUntil: {visible: {id: ".*internalNameTextField.textField.*"}, timeout: 120000}
