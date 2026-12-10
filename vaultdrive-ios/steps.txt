@@ -23,7 +23,7 @@ extendedWaitUntil: {visible: {id: ".*repeatPasswordTextField.*"}, timeout: 24000
 ? tapOn: {text: "ic eye", index: 0}
 tapOn: {id: ".*PasswordViewController.passwordTextField.textField.*"}
 inputText: "${CI_PASS}"
-? tapOn: {text: "ic eye", index: 1}
+? tapOn: {text: "ic eye", index: 0}  # the first one now shows "ic eye slash"
 tapOn: {id: ".*repeatPasswordTextField.textField.*"}
 inputText: "${CI_PASS}"
 ? hideKeyboard
