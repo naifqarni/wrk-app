@@ -56,7 +56,7 @@ jobs:
         id: appcache
         with:
           path: app
-          key: app-${{ env.IOS_DRIVE_REF }}-${{ env.PROTONCORE_REF }}-${{ env.VAULTDRIVE_HOST }}-${{ hashFiles('vaultdrive-ios/patch.*') }}
+          key: app-${{ runner.arch }}-${{ env.IOS_DRIVE_REF }}-${{ env.PROTONCORE_REF }}-${{ env.VAULTDRIVE_HOST }}-${{ hashFiles('vaultdrive-ios/patch.*') }}
 
       - name: Fetch ios-drive and ProtonCore
         if: steps.appcache.outputs.cache-hit != 'true'
